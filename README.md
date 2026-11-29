@@ -4,7 +4,7 @@ English | [简体中文](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/
 
 npm: [@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · Maintained by [Ryuu-64](https://github.com/Ryuu-64). · [Plugin page](https://ryuu-64.github.io/dsh/en/dsh-find-all/)
 
-Search saved conversation titles and messages across DeepSeek Harness workspaces. Keep search results in the right sidebar while switching chats, and select an excerpt to jump to the original message. Use **⌘F / Ctrl+F** to search the current chat.
+Search saved conversation titles and messages across DeepSeek Harness workspaces from the right sidebar. Select an excerpt to jump to the original message. Use **⌘F / Ctrl+F** to search the current chat.
 
 ## Preview
 
@@ -33,7 +33,7 @@ Remove an installed `dsh-find-bar` first to avoid a shortcut conflict.
 ## Go from search results to the message
 
 1. Open **Search** from the right sidebar tools, then enter `DOMAIN`. Results show titles, workspaces, and message excerpts.
-2. Select a title to open a conversation, or select its excerpt to jump to that match. The right sidebar keeps your query, filters, and list position as you switch conversations.
+2. Select a title to open a conversation, or select its excerpt to jump to that match. Each conversation opens with its own sidebar layout. When you return to Search, your query, filters, and list position are still available.
 3. In a narrow window, selecting a result collapses the fullscreen sidebar so you can read the conversation. Reopen Search to continue browsing.
 
 When the right sidebar is unavailable, open **Full-text conversation search** from the left sidebar. It opens in a dialog. A result passes its query to in-conversation find, and **Back to search results** restores the list position.

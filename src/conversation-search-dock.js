@@ -9,8 +9,8 @@ export function installSearchDock(ctx, react, ui, locale, view) {
         typeof sidebar.openTab !== 'function' || typeof sidebar.active !== 'function' ||
         typeof sidebar.hide !== 'function' || typeof host.sidebarRightTabs?.register !== 'function') return;
 
-    let active = null, carry = false, frame = 0, ready = false;
-    let focusInputFor, focusResult, arriving;
+    let active = null, ready = false;
+    let focusInputFor, focusResult;
     const h = react.createElement;
     const OpenIcon = ui.IconSearchOutlineRegular || ui.IconSearchOutline16;
     const foreground = () => sidebar.mounted.getSnapshot();
@@ -23,33 +23,12 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       } catch (_) { return false; }
     }
 
-    function stopFollowing() {
-      carry = false;
-      arriving = undefined;
-      focusResult = undefined;
-      cancelAnimationFrame(frame);
-      frame = 0;
-    }
-
-    function follow() {
-      cancelAnimationFrame(frame);
+    function foregroundChanged() {
       const sessionId = foreground();
-      view.foregroundChanged();
+      if (active?.sessionId !== sessionId) active = null;
+      if (focusInputFor !== sessionId) focusInputFor = undefined;
       if (focusResult?.sessionId !== sessionId) focusResult = undefined;
-      if (!carry || sessionId === active?.sessionId) return;
-      // The host publishes the new foreground before releasing the old seat.
-      // Close only the departing Search occurrence while its actions are live.
-      active?.close();
-      active = null;
-      if (!sessionId) return;
-      arriving = sessionId;
-      let attempts = 0;
-      function apply() {
-        frame = 0;
-        if (!carry || foreground() !== sessionId) return;
-        if (!reveal(sessionId) && ++attempts < 24) frame = requestAnimationFrame(apply);
-      }
-      frame = requestAnimationFrame(apply);
+      view.foregroundChanged();
     }
 
     function Body({ sessionId, useTabInfo }) {
@@ -59,28 +38,21 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       const navigation = info.tab.navigation.revision;
       const root = react.useRef(null);
       react.useLayoutEffect(() => {
-        if (!visible) {
-          if (foreground() === sessionId && active?.tabId === info.tab.id) stopFollowing();
-          return;
-        }
-        const continued = arriving === sessionId;
-        if (continued) arriving = undefined;
-        const occurrence = { sessionId, tabId: info.tab.id, close: info.tab.actions.close,
+        if (!visible) return;
+        const occurrence = { sessionId, tabId: info.tab.id,
           element: root.current, fullscreen: info.sidebar.fullscreen && !floating };
         active = occurrence;
-        carry = !floating;
         view.activate();
-        const shouldFocus = focusInputFor === sessionId || (!continued && navigation > 0 && document.activeElement === document.body);
+        const shouldFocus = focusInputFor === sessionId || (navigation > 0 && document.activeElement === document.body);
         if (focusInputFor === sessionId) focusInputFor = undefined;
         if (shouldFocus) view.focusInput(root.current);
-        if (focusResult) {
+        if (focusResult?.sessionId === sessionId) {
           const intent = focusResult;
           focusResult = undefined;
-          if (intent.sessionId === sessionId) view.focusResult(root.current, intent);
+          view.focusResult(root.current, intent);
         }
         return () => {
-          if (active !== occurrence) return;
-          if (foreground() === sessionId) { active = null; stopFollowing(); }
+          if (active === occurrence) active = null;
         };
       }, [sessionId, info.tab.id, visible, floating, info.sidebar.fullscreen, navigation]);
       return visible ? h('div', { ref: root, className: 'dsh-find-all-dock' }, h(view.Panel, { docked: true })) : null;
@@ -100,7 +72,7 @@ export function installSearchDock(ctx, react, ui, locale, view) {
     host.slots.inject('sidebar.right.pane.tab.title', () => host.slots.register({ name: 'sidebar.right.pane.tab.title', key: ID }, Title));
     host.effect(() => {
       ready = true;
-      const stop = sidebar.mounted.subscribe(follow);
+      const stop = sidebar.mounted.subscribe(foregroundChanged);
       const owner = {
         canShow: () => ready && !!foreground(),
         show() {
@@ -115,7 +87,6 @@ export function installSearchDock(ctx, react, ui, locale, view) {
         },
         beforeOpen(sessionId, summary, focus) {
           if (active?.fullscreen) {
-            stopFollowing();
             sidebar.hide(active.tabId);
           } else if (focus && sessionId !== foreground()) focusResult = { sessionId, summary };
         },
@@ -125,7 +96,8 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       return () => {
         ready = false;
         stop();
-        stopFollowing();
+        active = null;
+        focusInputFor = focusResult = undefined;
         if (dock === owner) dock = null;
         view.availabilityChanged();
       };

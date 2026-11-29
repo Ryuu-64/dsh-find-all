@@ -45,9 +45,9 @@ async function openConversationSearch(page, bar, panel) {
   } else {
     const openSidebar = page.getByRole('button', { name: 'Open right sidebar', exact: true });
     if (await openSidebar.isVisible()) await openSidebar.click();
-    if (!await panel.isVisible()) {
-      await page.getByRole('button', { name: 'Search Search conversations across all workspaces', exact: true }).click();
-    }
+    const guide = page.getByRole('button', { name: 'Search Search conversations across all workspaces', exact: true });
+    await panel.or(guide).waitFor({ state: 'visible' });
+    if (await guide.isVisible()) await guide.click();
   }
   await panel.waitFor({ state: 'visible' });
 }

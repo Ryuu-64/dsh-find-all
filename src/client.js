@@ -260,7 +260,7 @@ var BAR_ID = "dsh-find-all-root";
 
 		function cssText() {
 			return "" +
-				"#" + BAR_ID + "{--dsh-find-all-max-width:480px;container:dsh-find-all / inline-size;position:fixed;top:var(--dsh-find-all-bar-top);right:var(--dsh-find-all-bar-right);z-index:2147483000;visibility:hidden;isolation:isolate;box-sizing:border-box;align-items:stretch;gap:4px;padding:6px 8px;display:flex;flex-direction:column;width:min(var(--dsh-find-all-max-width),var(--dsh-find-all-panel-width));max-width:calc(100vw - 16px);max-height:var(--dsh-find-all-max-height);overflow:auto;background:transparent;--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);border:0;border-radius:var(--dsw-radius-md,8px);box-shadow:var(--dsw-elevation-panel,var(--dsw-shadow-lv2))}" +
+				"#" + BAR_ID + "{--dsh-find-all-max-width:480px;container:dsh-find-all / inline-size;position:fixed;top:var(--dsh-find-all-bar-top);right:var(--dsh-find-all-bar-right);z-index:1;visibility:hidden;isolation:isolate;box-sizing:border-box;align-items:stretch;gap:4px;padding:6px 8px;display:flex;flex-direction:column;width:min(var(--dsh-find-all-max-width),var(--dsh-find-all-panel-width));max-width:calc(100vw - 16px);max-height:var(--dsh-find-all-max-height);overflow:auto;background:transparent;--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);border:0;border-radius:var(--dsw-radius-md,8px);box-shadow:var(--dsw-elevation-panel,var(--dsw-shadow-lv2))}" +
 				"#" + BAR_ID + "[data-positioned]{visibility:visible}" +
 				"#" + BAR_ID + ":before,#" + BAR_ID + "-content-panel:before{content:\"\";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:var(--dsw-menu-surface-fill,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2)));-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%))}" +
 				"#" + BAR_ID + " .move-header{display:flex;align-items:center;gap:4px;min-width:0;min-height:28px;cursor:move}" +
@@ -283,7 +283,7 @@ var BAR_ID = "dsh-find-all-root";
 				"#" + BAR_ID + " .content-filter[aria-expanded=true]{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-button-ghost-active-fill,var(--dsw-alias-interactive-bg-hover))}" +
 				"#" + BAR_ID + " .content-filter[aria-expanded=true]:hover{background:var(--dsw-alias-button-ghost-active-hover,var(--dsw-alias-interactive-bg-active))}" +
 				"#" + BAR_ID + " .content-filter[data-filtered]:after{content:\"\";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-business-primary)}" +
-				"#" + BAR_ID + "-content-panel{position:fixed;z-index:2147483001;isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;width:320px;max-width:calc(100vw - 16px);margin:0;padding:0;overflow:hidden;--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent,var(--dsw-elevation-panel,var(--dsw-shadow-lv2)));color:var(--dsw-alias-label-primary);font:13px/20px var(--dsw-font-family);border:0;border-radius:var(--dsw-radius-md,8px);background:transparent}" +
+				"#" + BAR_ID + "-content-panel{position:fixed;z-index:2;isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;width:320px;max-width:calc(100vw - 16px);margin:0;padding:0;overflow:hidden;--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent,var(--dsw-elevation-panel,var(--dsw-shadow-lv2)));color:var(--dsw-alias-label-primary);font:13px/20px var(--dsw-font-family);border:0;border-radius:var(--dsw-radius-md,8px);background:transparent}" +
 				"#" + BAR_ID + "-content-panel[hidden]{display:none}" +
 				"#" + BAR_ID + "-content-panel .content-viewport{min-height:0;overflow:auto;padding:4px;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}" +
 				"#" + BAR_ID + "-content-panel fieldset{min-width:0;margin:0;padding:0;border:0}" +
@@ -313,7 +313,7 @@ var BAR_ID = "dsh-find-all-root";
 				"@container dsh-find-all (max-width:360px){#" + BAR_ID + " .controls,#" + BAR_ID + " .navigation-controls{gap:2px}#" + BAR_ID + " .count,#" + BAR_ID + " button.count{width:64px;min-width:64px;max-width:64px}}" +
 				"@container dsh-find-all (max-width:330px){#" + BAR_ID + " .controls{flex-wrap:wrap}#" + BAR_ID + " .navigation-controls{margin-left:auto}}" +
 				"#" + BAR_ID + " svg{pointer-events:none}" +
-				"#" + BAR_ID + "[data-about-open]{z-index:999;pointer-events:none}" +
+				"#" + BAR_ID + "[data-about-open]{pointer-events:none}" +
                 // Headless public Modal keeps the native mask/card/focus layer. Only
                 // owned card is top-aligned: the search field must not jump as rows arrive.
                 ".dsh-find-all-conversations{width:min(680px,100%);align-self:flex-start;max-height:100%;min-width:0;padding:0;gap:0;font-family:var(--dsw-font-family)}" +
@@ -1382,6 +1382,7 @@ var BAR_ID = "dsh-find-all-root";
 			target: null,
 			settleTimer: 0,
 			settleCancel: null,
+			overlay: null,
 			bar: null,
 			input: null,
 			count: null, countState: null, countEditor: null, countInput: null, countTotal: null, countHint: null, countLive: null, countEdit: null, resultsRevision: 0, pageDirty: false,
@@ -2565,7 +2566,15 @@ var BAR_ID = "dsh-find-all-root";
             if (state.scope === "whole" && state.query) schedulePageIn();
         }
 
-		function buildBar() {
+		function mountFindControls() {
+			var container = state.overlay || document.body;
+			if (!container || !state.bar || state.bar.parentNode === container) return;
+			var focused = document.activeElement;
+			container.append(state.bar, state.contentPanel, state.announcement);
+			if (state.bar.contains(focused) || state.contentPanel.contains(focused)) focused.focus({ preventScroll: true });
+		}
+
+	function buildBar() {
 			const copies = [];
 			function localize(write) { copies.push(write); write(); }
 			var bar = document.createElement("div");
@@ -2824,14 +2833,12 @@ var BAR_ID = "dsh-find-all-root";
 			};
 			updateScopeButton();
 			updateContentButton();
-			document.body.appendChild(bar);
-			document.body.appendChild(contentPanel);
 			var announcement = document.createElement('span');
 			announcement.setAttribute('role', 'status'); announcement.setAttribute('aria-live', 'polite');
 			announcement.setAttribute('aria-atomic', 'true');
 			announcement.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
 			state.announcement = announcement;
-			document.body.appendChild(announcement);
+			mountFindControls();
 		}
 
 		function open(target, seed) {
@@ -3044,6 +3051,23 @@ var BAR_ID = "dsh-find-all-root";
 			ctx.slots.inject("conversation.session.header.utilities", function () {
 				return ctx.slots.register({ name: "conversation.session.header.utilities", id: "dsh-find-all", locale: FIND_LOCALE }, SessionFind);
 			});
+			function FindOverlay() {
+				var anchor = react.useRef(null);
+				react.useLayoutEffect(function () {
+					var owner = anchor.current;
+					state.overlay = owner;
+					mountFindControls();
+					return function () {
+						if (state.overlay !== owner) return;
+						state.overlay = null;
+						mountFindControls();
+					};
+				}, []);
+				return react.createElement("div", { ref: anchor, style: { display: "contents" } });
+			}
+			ctx.slots.inject("shell.overlay", function () {
+				return ctx.slots.register({ name: "shell.overlay", id: "dsh-find-all-find-bar" }, FindOverlay);
+			});
 			ctx.effect(function () {
                 state.mounted = true;
 				injectCss();
@@ -3054,7 +3078,7 @@ var BAR_ID = "dsh-find-all-root";
                         if (state.aboutOwner || state.conversationSearch?.isOpen()) return false;
 						var path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
 						return !path.some(function (node) {
-							return node && node.closest && node.closest('dialog[open], [aria-modal="true"], .monaco-editor, .cm-editor, .CodeMirror');
+							return node && node.closest && node.closest('dialog[open], [aria-modal="true"], [role="menu"], .monaco-editor, .cm-editor, .CodeMirror');
 						});
 					},
 					isBarInput: function (target) { return target === state.input; }

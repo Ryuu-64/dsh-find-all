@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {setImmediate} from 'node:timers/promises';
 import vm from 'node:vm';
 import {JSDOM} from 'jsdom';
+import { setup } from './helpers/search-ui.mjs';
 const code=readFileSync(new URL('../src/client.js',import.meta.url),'utf8');
 const start=code.indexOf('function matchLineMargin('),end=code.indexOf('function scrollToRange(',start);
 assert.ok(start>=0&&end>start,'navigation helpers must remain available to the focused test');
@@ -17,6 +18,36 @@ function rangeAt(top,height=16){
  return {rect:{top,bottom:top+height,left:120,right:153,width:33,height},startContainer:{parentElement:{}}};
 }
 const api=helpers();
+test('find mounts its controls in the shell overlay and yields Escape to the host menu', async t => {
+  const h = setup({ overlay: true });
+  t.after(h.finish);
+  const overlay = await h.mountOverlay();
+  const view = await h.mount('session');
+  h.open(view.anchor);
+  const { document } = h.w;
+  const bar = document.querySelector('#dsh-find-all-root');
+  const options = document.querySelector('#dsh-find-all-root-content-panel');
+  const menu = document.createElement('div');
+  menu.setAttribute('role', 'menu');
+  const item = menu.appendChild(document.createElement('button'));
+  document.body.append(menu);
+  item.focus();
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      menu.remove();
+      bar.querySelector('input').focus();
+    }
+  });
+  const escape = () => document.activeElement.dispatchEvent(new h.w.KeyboardEvent('keydown', {
+    key: 'Escape', bubbles: true, cancelable: true,
+  }));
+  escape();
+  assert.equal(menu.isConnected, false, 'the host menu handles the first Escape');
+  assert.notEqual(bar.style.display, 'none', 'find stays open under the menu');
+  assert.ok(overlay.contains(bar) && overlay.contains(options));
+  escape();
+  assert.equal(bar.style.display, 'none', 'the next Escape closes find');
+});
 test('modern exhausted history is ready for navigation while a pending render is not', () => {
   const start = code.indexOf('function hostNavigationReady(');
   const end = code.indexOf('// Exact navigation', start);

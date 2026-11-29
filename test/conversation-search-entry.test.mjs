@@ -10,6 +10,7 @@ function setup(t, { rightSidebar = true, overlay = true } = {}) {
   const { document } = window;
   globalThis.window = window;
   globalThis.document = document;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame.bind(window);
   globalThis.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.querySelector('main'));
@@ -61,6 +62,7 @@ function setup(t, { rightSidebar = true, overlay = true } = {}) {
     assert.equal(subscribers.size, 0);
     window.close();
     delete globalThis.cancelAnimationFrame;
+    delete globalThis.requestAnimationFrame;
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
     delete globalThis.window;
     delete globalThis.document;
@@ -77,6 +79,13 @@ function setup(t, { rightSidebar = true, overlay = true } = {}) {
       h(components.get('sidebar.footer.action'), { wide: true }),
       overlay && h(components.get('shell.overlay')),
     ))),
+    renderDock: (id, close) => act(() => root.render(h(components.get('sidebar.right.pane.tab'), {
+      sessionId: id,
+      useTabInfo: () => ({
+        tab: { id, visible: true, navigation: { revision: 0 }, actions: { close } },
+        panel: { isFloating: false }, sidebar: { fullscreen: false },
+      }),
+    }))),
   };
 }
 
@@ -98,6 +107,19 @@ test('the left launcher is visible only where the right sidebar cannot open', as
   assert.ok(launcher());
   await act(() => launcher().click());
   assert.ok(fixture.document.querySelector('[role="dialog"]'));
+});
+
+test('a foreground change leaves both sessions’ sidebar layouts to the host', async t => {
+  const fixture = setup(t);
+  const close = t.mock.fn();
+  await fixture.setSession('a');
+  await fixture.renderDock('a', close);
+  await fixture.setSession('b');
+  await act(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  assert.equal(close.mock.callCount(), 0, 'keep the departing Search tab in the original session');
+  assert.equal(fixture.sidebarRight.openTab.mock.callCount(), 0, 'keep the destination sidebar closed');
+  await act(() => fixture.search.open());
+  assert.equal(fixture.sidebarRight.openTab.mock.callCount(), 1, 'an explicit search still opens the right sidebar');
 });
 
 test('the fallback launcher ignores the old visibility setting and applies saved search filters', async t => {

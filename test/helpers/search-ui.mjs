@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 
 const source = readFileSync(process.env.FIND_ALL_PACKAGE_ROOT ? `${process.env.FIND_ALL_PACKAGE_ROOT}/lib/client.js` : new URL('../../lib/client.js', import.meta.url), 'utf8');
 
-export function setup() {
+export function setup({ overlay = false } = {}) {
   const dom = new JSDOM('<!doctype html><body><aside>outside needle</aside></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   globalThis.window = w;
@@ -16,7 +16,7 @@ export function setup() {
   w.HTMLElement.prototype.scrollIntoView = function () {};
   w.CSS = { highlights: new Map() };
   w.Highlight = class extends Set { constructor(...ranges) { super(ranges); } };
-  let registration, Component;
+  let registration, Component, Overlay;
   const cleanups = [], views = [], requested = [], scrolls = [];
   w.HTMLElement.prototype.scrollIntoView = function () { scrolls.push(this); };
   let now = 0, serial = 0;
@@ -41,8 +41,16 @@ export function setup() {
       binding(id) { requested.push(id); return { session: faces.get(id) }; },
     },
     slots: {
-      inject(name, callback) { assert.equal(name, 'conversation.session.header.utilities'); cleanups.push(callback()); },
-      register(options, value) { assert.equal(options.name, 'conversation.session.header.utilities'); Component = value; return () => {}; },
+      inject(name, callback) {
+        if (name === 'shell.overlay' && !overlay) return;
+        assert.ok(['conversation.session.header.utilities', 'shell.overlay'].includes(name), name);
+        cleanups.push(callback());
+      },
+      register({ name }, value) {
+        if (name === 'shell.overlay') Overlay = value;
+        else { assert.equal(name, 'conversation.session.header.utilities'); Component = value; }
+        return () => {};
+      },
     },
     effect(callback) { cleanups.push(callback()); },
   };
@@ -73,12 +81,21 @@ export function setup() {
     return view;
   }
   function open(target) { (target || w.document.body).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true })); }
+  async function mountOverlay() {
+    const panel = w.document.createElement('div');
+    panel.dataset.shellOverlay = '';
+    w.document.body.append(panel);
+    const root = createRoot(panel);
+    views.push({ panel, root });
+    await act(() => root.render(Overlay && React.createElement(Overlay)));
+    return panel;
+  }
   function search(query) { const input = w.document.querySelector('#dsh-find-all-root input'); input.value = query; input.dispatchEvent(new w.Event('input', { bubbles: true })); }
   function status() { return w.document.querySelector('#dsh-find-all-root .status')?.textContent; }
   function count() { return w.document.querySelector('#dsh-find-all-root .count')?.textContent; }
   async function dispose() { for (const view of views.splice(0)) { await act(async () => view.root.unmount()); view.panel.remove(); } for (const cleanup of cleanups.splice(0).reverse()) cleanup?.(); }
   async function finish() { await dispose(); dom.window.close(); }
-  return { w, plugin, ctx, Component, faces, requested, timers, scrolls, mount, open, search, status, count, advance, dispose, finish };
+  return { w, plugin, ctx, Component, faces, requested, timers, scrolls, mount, mountOverlay, open, search, status, count, advance, dispose, finish };
 }
 
 

@@ -1,5 +1,20 @@
 const KIND = 'find-all-conversation-search';
 const ID = '@ryuu-64/dsh-find-all/search';
+const RESULT_SWITCH = 'find-all-result-switch';
+
+function finishSidebarMotion(root) {
+  const panel = root.closest('[data-sidebar-right-panel]');
+  const frame = panel?.closest(':has(> [data-shell-overlay])');
+  for (const animation of frame?.getAnimations?.() ?? []) {
+    if (animation.transitionProperty === 'grid-template-columns') animation.finish();
+  }
+  for (const animation of panel?.getAnimations?.({ subtree: true }) ?? []) {
+    if (animation.transitionProperty === 'transform' &&
+        animation.effect?.target?.matches('[data-dockkit-host="dock"],[data-dockkit-empty],[data-dockkit-divider]')) {
+      animation.finish();
+    }
+  }
+}
 
 export function installSearchDock(ctx, react, ui, locale, view) {
   let dock = null;
@@ -10,7 +25,7 @@ export function installSearchDock(ctx, react, ui, locale, view) {
         typeof sidebar.hide !== 'function' || typeof host.sidebarRightTabs?.register !== 'function') return;
 
     let active = null, ready = false;
-    let focusInputFor, focusResult;
+    let focusInputFor, focusResult, resultSwitch;
     const h = react.createElement;
     const OpenIcon = ui.IconSearchOutlineRegular || ui.IconSearchOutline16;
     const foreground = () => sidebar.mounted.getSnapshot();
@@ -31,6 +46,56 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       view.foregroundChanged();
     }
 
+    function switchResult(sessionId, activate, nextFocus) {
+      resultSwitch?.finish();
+      focusResult = nextFocus;
+      const source = foreground();
+      let frame, timer, settled;
+      const operation = { finish };
+      resultSwitch = operation;
+      function finish() {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        if (resultSwitch === operation) {
+          resultSwitch = undefined;
+          if (focusResult?.sessionId === sessionId) focusResult = undefined;
+        }
+        settled?.();
+      }
+      const update = () => {
+        if (resultSwitch !== operation) return;
+        if (foreground() !== source || !activate()) return finish();
+        return new Promise(resolve => {
+          let revealed = false;
+          settled = resolve;
+          timer = setTimeout(finish, 600);
+          function sync() {
+            const selected = foreground();
+            if (selected !== source && selected !== sessionId) return finish();
+            if (selected === sessionId) {
+              if (active?.sessionId === sessionId) {
+                finishSidebarMotion(active.element);
+                return finish();
+              }
+              // A freshly selected session may still be mounting its sidebar store.
+              if (!revealed) revealed = reveal(sessionId);
+            }
+            frame = requestAnimationFrame(sync);
+          }
+          sync();
+        });
+      };
+      if (typeof document.startViewTransition === 'function' &&
+          globalThis.CSS?.supports?.('selector(:active-view-transition-type(find-all-result-switch))')) {
+        // Hold the displayed frame until the destination has its own Search seat.
+        const transition = document.startViewTransition({ update, types: [RESULT_SWITCH] });
+        transition.ready.catch(() => {});
+        transition.finished.catch(() => {});
+      } else {
+        void update();
+      }
+    }
+
     function Body({ sessionId, useTabInfo }) {
       const info = useTabInfo();
       const visible = info.tab.visible;
@@ -40,7 +105,7 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       react.useLayoutEffect(() => {
         if (!visible) return;
         const occurrence = { sessionId, tabId: info.tab.id,
-          element: root.current, fullscreen: info.sidebar.fullscreen && !floating };
+          element: root.current, floating, fullscreen: info.sidebar.fullscreen && !floating };
         active = occurrence;
         view.activate();
         const shouldFocus = focusInputFor === sessionId || (navigation > 0 && document.activeElement === document.body);
@@ -85,10 +150,14 @@ export function installSearchDock(ctx, react, ui, locale, view) {
           }
           return true;
         },
-        beforeOpen(sessionId, summary, focus) {
+        openResult(sessionId, summary, focus, activate) {
           if (active?.fullscreen) {
             sidebar.hide(active.tabId);
-          } else if (focus && sessionId !== foreground()) focusResult = { sessionId, summary };
+          } else if (active && !active.floating && sessionId !== foreground()) {
+            switchResult(sessionId, activate, focus ? { sessionId, summary } : undefined);
+            return;
+          }
+          activate();
         },
       };
       dock = owner;
@@ -96,6 +165,7 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       return () => {
         ready = false;
         stop();
+        resultSwitch?.finish();
         active = null;
         focusInputFor = focusResult = undefined;
         if (dock === owner) dock = null;

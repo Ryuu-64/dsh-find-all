@@ -33,7 +33,7 @@ Remove an installed `dsh-find-bar` first to avoid a shortcut conflict.
 ## Go from search results to the message
 
 1. Open **Search** from the right sidebar tools, then enter `DOMAIN`. Results show titles, workspaces, and message excerpts.
-2. Select a title to open a conversation, or select its excerpt to jump to that match. Each conversation opens with its own sidebar layout. When you return to Search, your query, filters, and list position are still available.
+2. Select a title to open a conversation, or select its excerpt to jump to that match. In the side-by-side layout, Search stays open in place and keeps your query, filters, and list position.
 3. In a narrow window, selecting a result collapses the fullscreen sidebar so you can read the conversation. Reopen Search to continue browsing.
 
 When the right sidebar is unavailable, open **Full-text conversation search** from the left sidebar. It opens in a dialog. A result passes its query to in-conversation find, and **Back to search results** restores the list position.

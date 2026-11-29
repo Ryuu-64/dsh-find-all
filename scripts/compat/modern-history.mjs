@@ -152,9 +152,14 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   async function openSession(label) {
     await search(`FIND_ALL_${label} synthetic compatibility`, true);
     assert.equal(await rows.count(), 1);
-    await (await dock.isVisible() ? rows.locator('[data-search-action="title"]') : rows).click();
+    const docked = await dock.isVisible();
+    await (docked ? rows.locator('[data-search-action="title"]') : rows).click();
     await dialog.waitFor({ state: 'hidden' });
     await page.locator(`[data-find-all-session="find-all-synthetic-${label.toLowerCase()}"]`).waitFor({ state: 'visible' });
+    if (docked) {
+      await dock.waitFor({ state:'visible' });
+      assert.equal(await dock.getByRole('searchbox').inputValue(), `FIND_ALL_${label} synthetic compatibility`);
+    }
     await page.locator('[data-chat-flow]').getByText(`FIND_ALL_${label}_USER_080 synthetic user`, { exact: true }).waitFor();
     if (await bar.isVisible()) await closeFind();
   }

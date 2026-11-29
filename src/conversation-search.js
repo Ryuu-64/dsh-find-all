@@ -311,12 +311,24 @@ export function installConversationSearch(ctx, react, ui, bridge) {
     const owner = services;
     const current = currentCatalog().rows.find(item => item.id === row.id);
     if (!owner || !current || current.archived) { notice = current?.archived ? 'archivedNow' : 'missing'; publish(); return; }
-    const anchor = summary && row.message;
+    const activate = () => {
+      if (!mounted || owner !== services) return false;
+      try {
+        if (!current.selected) owner.uiWorkspace.openSession(row.id);
+      } catch (_) {
+        notice = 'openFailed'; publish(); return false;
+      }
+      if (summary && row.message && typeof bridge.jumpToSummary === 'function') jumpToDockResult(row, owner);
+      else publish();
+      return true;
+    };
     try {
-      getDock()?.beforeOpen(row.id, summary, event.currentTarget === document.activeElement);
-      if (!current.selected) owner.uiWorkspace.openSession(row.id);
+      const dock = getDock();
+      if (dock) dock.openResult(row.id, summary, event.currentTarget === document.activeElement, activate);
+      else activate();
     } catch (_) { notice = 'openFailed'; publish(); return; }
-    if (!anchor || typeof bridge.jumpToSummary !== 'function') { publish(); return; }
+  }
+  function jumpToDockResult(row, owner) {
     const controller = new AbortController();
     const selected = () => owner === services && ctx.sessions.list.getSnapshot()?.byId?.[row.id]?.retainedBy?.mainView > 0 &&
       owner.layout.panelInfo.getSnapshot()?.activePanelId === null;
@@ -324,7 +336,7 @@ export function installConversationSearch(ctx, react, ui, bridge) {
     dockFeedback = { id: row.id, key: 'jumping' };
     const check = () => { if (!selected()) clearDockJump(); publish(); };
     const stops = [ctx.sessions.list.subscribe(check), owner.layout.panelInfo.subscribe(check)];
-    const result = { sessionId: row.id, anchor, snippet: row.snippet, range: row.ranges[0] };
+    const result = { sessionId: row.id, anchor: row.message, snippet: row.snippet, range: row.ranges[0] };
     publish();
     Promise.resolve().then(() => bridge.jumpToSummary(result, controller.signal)).catch(() => false).then(ok => {
       if (dockJump !== controller || controller.signal.aborted) return;

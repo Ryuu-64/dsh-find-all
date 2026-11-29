@@ -11,7 +11,6 @@ const EMPTY = { items: [], cursor: null, scanned: 0, total: 0, failed: 0, skippe
 const LOCALE = 'dsh-find-all.conversations';
 const zh = {
   title: '对话全文搜索', close: '关闭对话全文搜索', placeholder: '搜索标题和正文…', titlePlaceholder: '搜索标题…',
-  openFromDetails: '打开对话全文搜索',
   dockTitle: '搜索', dockDescription: '搜索所有工作区的对话', unarchive: '取消归档',
   jump: '定位到命中消息', jumping: '正在定位…', jumpFailed: '无法定位到这处命中。请重试或刷新搜索。',
   dockHelp: '点击标题打开对话，点击摘要定位到命中消息。',
@@ -40,7 +39,6 @@ const zh = {
 };
 const en = {
   title: 'Full-text conversation search', close: 'Close full-text conversation search', placeholder: 'Search titles and message text…', titlePlaceholder: 'Search titles…',
-  openFromDetails: 'Open full-text conversation search',
   dockTitle: 'Search', dockDescription: 'Search conversations across all workspaces', unarchive: 'Unarchive',
   jump: 'Go to matching message', jumping: 'Locating match…', jumpFailed: 'Could not locate this match. Try again or refresh the search.',
   dockHelp: 'Select a title to open its conversation, or an excerpt to go to the matching message.',
@@ -154,7 +152,8 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   const getDock = installSearchDock(ctx, react, ui, t, {
     Panel, subscribe, getRevision,
     activate() { if (mounted && !open) activateSearch(); },
-    foregroundChanged() { bridge.clearJump?.(); },
+    foregroundChanged() { bridge.clearJump?.(); publish(); },
+    availabilityChanged: publish,
     focusInput(root) { root?.querySelector('input[type="search"]')?.focus({ preventScroll: true }); },
     focusResult(root, intent) {
       const buttons = root?.querySelectorAll('[data-search-action]') ?? [];
@@ -162,10 +161,9 @@ export function installConversationSearch(ctx, react, ui, bridge) {
         button.dataset.searchAction === (intent.summary ? 'summary' : 'title'))?.focus({ preventScroll: true });
     },
   });
-  let hasOverlay = false, hasDetailsAction = false;
-  const canToggleSidebar = () => hasOverlay && hasDetailsAction && !!ui.Modal && !!ui.Input;
-  const readDefaults = installConversationSearchSettings(ctx, react, ui, { onChange: publish, canToggleSidebar });
-  const sidebarHidden = () => canToggleSidebar() && readDefaults()?.showSidebarEntry === false;
+  const readDefaults = installConversationSearchSettings(ctx, react, ui);
+  const canShowDock = () => !!ui.Input && getDock()?.canShow();
+  let hasOverlay = false;
   const currentCatalog = () => {
     try { return services ? catalog(ctx.sessions, services.workspaces, includeArchived) : { status: 'unsupported', rows: [] }; }
     catch (_) { return { status: 'failedList', rows: [] }; }
@@ -525,40 +523,24 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   }
   function SidebarEntry(props) {
     react.useSyncExternalStore(subscribe, getRevision);
-    if (sidebarHidden()) return null;
+    const fallbackDialog = !hasOverlay && modalOpen && ui.Modal ? h(Panel) : null;
+    if (canShowDock()) return fallbackDialog;
     const Icon = ui.IconSearchOutlineRegular || ui.IconSearchOutline16;
     return h(react.Fragment, null,
       h(ui.Button, { type: 'button', size: 'sm', variant: 'ghost', title: t(notice || 'title'), 'aria-label': t('title'), onClick: () => show(), style: { width: '100%', justifyContent: props.wide ? 'flex-start' : 'center', gap: 8 } }, Icon ? h(Icon, { size: 16 }) : null, props.wide ? t('title') : null),
       notice && !open ? h('div', { role: 'status', style: { fontSize: 12, padding: 8, overflowWrap: 'anywhere' } }, t(notice)) : null,
-      !hasOverlay && modalOpen && ui.Modal ? h(Panel) : null);
+      fallbackDialog);
   }
   function SearchOverlay() {
     react.useSyncExternalStore(subscribe, getRevision);
     if (modalOpen && ui.Modal) return h(Panel);
-    if (!notice || (open && !modalOpen) || !sidebarHidden()) return null;
-    const key = notice;
-    const message = t(key);
-    return ui.Toast ? h(ui.Toast, { key, text: message, onDone: () => {
-      if (notice === key) { notice = ''; publish(); }
-    } }) : h('div', { role: 'status' }, message);
-  }
-  function DetailsAction({ subject }) {
-    react.useSyncExternalStore(subscribe, getRevision);
-    if (!sidebarHidden() || subject?.kind !== 'bundle' || subject.pkg?.name !== __DSH_FIND_ALL_PACKAGE__ ||
-        !subject.pkg.installed || !subject.pkg.enabled) return null;
-    return h(ui.Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => show() }, t('openFromDetails'));
+    return null;
   }
   ctx.slots.inject('shell.overlay', () => {
     const stop = ctx.slots.register({ name: 'shell.overlay', id: 'dsh-find-all-search', locale: LOCALE }, SearchOverlay);
     hasOverlay = true;
     publish();
     return () => { hasOverlay = false; stop(); publish(); };
-  });
-  ctx.slots.inject('plugins.detail.actions', () => {
-    const stop = ctx.slots.register({ name: 'plugins.detail.actions', id: 'dsh-find-all-search', locale: LOCALE }, DetailsAction);
-    hasDetailsAction = true;
-    publish();
-    return () => { hasDetailsAction = false; stop(); publish(); };
   });
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({ name: 'sidebar.footer.action', id: 'dsh-find-all-search', locale: LOCALE, order: 10 }, SidebarEntry));
   ctx.inject(['shortcuts'], child => {

@@ -5,39 +5,48 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installConversationSearch } from '../src/conversation-search.js';
 
-const packageName = '@ryuu-64/dsh-find-all';
-const ownDetails = { kind: 'bundle', pkg: { name: packageName, installed: true, enabled: true } };
-
-function setup(t, slots) {
-  const dom = new JSDOM('<main></main>');
-  const { document } = dom.window;
-  globalThis.window = dom.window;
+function setup(t, { rightSidebar = true, overlay = true } = {}) {
+  const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
+  const { document } = window;
+  globalThis.window = window;
   globalThis.document = document;
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.__DSH_FIND_ALL_PACKAGE__ = packageName;
   const root = createRoot(document.querySelector('main'));
   const cleanups = [];
   const components = new Map();
   const subscribers = new Set();
-  let accepted = { status: 'ready', value: {} };
-  const config = {
-    getSnapshot: () => accepted,
-    subscribe(listener) { subscribers.add(listener); return () => subscribers.delete(listener); },
+  let sessionId;
+  const sidebarRight = {
+    mounted: {
+      getSnapshot: () => sessionId,
+      subscribe(listener) { subscribers.add(listener); return () => subscribers.delete(listener); },
+    },
+    openTab: t.mock.fn(),
+    active: () => null,
+    hide() {},
   };
+  const config = { getSnapshot: () => ({
+    status: 'ready', value: { showSidebarEntry: false, defaultTitleOnly: true, defaultIncludeArchived: true },
+  }) };
   const effect = attach => cleanups.push(attach());
+  const slots = {
+    inject(name, attach) { if (name !== 'shell.overlay' || overlay) effect(attach); },
+    register({ name }, Component) { components.set(name, Component); return () => components.delete(name); },
+  };
   const ctx = {
     effect,
     inject(keys, attach) {
+      if (rightSidebar && keys.includes('sidebarRight')) attach({
+        sidebarRight, sidebarRightTabs: { register() {} }, slots, effect,
+      });
       if (keys.includes('configForms')) attach({
         configForms: { get: () => config, whileServed() {} },
         locale: { register() {} },
         effect,
       });
     },
-    slots: {
-      inject(name, attach) { if (slots.includes(name)) effect(attach); },
-      register({ name }, Component) { components.set(name, Component); return () => components.delete(name); },
-    },
+    slots,
   };
   const h = React.createElement;
   const ui = {
@@ -45,61 +54,58 @@ function setup(t, slots) {
     Input: ({ icon, ...props }) => h('input', props),
     Modal: ({ title, children }) => h('div', { role: 'dialog', 'aria-label': title }, children),
   };
-  installConversationSearch(ctx, React, ui, { closeFind() {} });
+  const search = installConversationSearch(ctx, React, ui, { closeFind() {} });
   t.after(async () => {
     await act(() => root.unmount());
     for (const stop of cleanups.reverse()) stop?.();
     assert.equal(subscribers.size, 0);
-    dom.window.close();
+    window.close();
+    delete globalThis.cancelAnimationFrame;
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    delete globalThis.window;
+    delete globalThis.document;
   });
   return {
     document,
-    accept: snapshot => act(() => {
-      accepted = snapshot;
+    sidebarRight,
+    search,
+    setSession: id => act(() => {
+      sessionId = id;
       for (const listener of subscribers) listener();
     }),
-    render: subject => act(() => root.render(
-      slots.map(name => h('section', { key: name, 'data-slot': name }, h(components.get(name), { subject, wide: true })))
-    )),
+    render: () => act(() => root.render(h(React.Fragment, null,
+      h(components.get('sidebar.footer.action'), { wide: true }),
+      overlay && h(components.get('shell.overlay')),
+    ))),
   };
 }
 
-test('accepted sidebar setting switches launchers without unmounting the search dialog', async t => {
-  const fixture = setup(t, ['sidebar.footer.action', 'shell.overlay', 'plugins.detail.actions']);
-  const { document } = fixture;
-  const sidebar = () => document.querySelector('[data-slot="sidebar.footer.action"] button');
-  const details = () => document.querySelector('[data-slot="plugins.detail.actions"] button');
-  const dialog = () => document.querySelector('[data-slot="shell.overlay"] [role="dialog"]');
-  await fixture.render(ownDetails);
-  assert.ok(sidebar());
-  assert.equal(details(), null);
+test('the left launcher is visible only where the right sidebar cannot open', async t => {
+  const fixture = setup(t);
+  const launcher = () => fixture.document.querySelector('main > button');
+  await fixture.render();
+  assert.ok(launcher());
 
-  await fixture.accept({ status: 'loading', value: { showSidebarEntry: false } });
-  assert.ok(sidebar());
-  await fixture.accept({ status: 'ready', value: { showSidebarEntry: false } });
-  assert.equal(sidebar(), null);
-  assert.ok(details());
+  await fixture.setSession('a');
+  assert.equal(launcher(), null);
+  await act(() => fixture.search.open());
+  assert.equal(fixture.sidebarRight.openTab.mock.callCount(), 1);
+  assert.equal(fixture.document.querySelector('[role="dialog"]'), null);
 
-  await fixture.render({ ...ownDetails, pkg: { ...ownDetails.pkg, name: 'other-plugin' } });
-  assert.equal(details(), null);
-  await fixture.render(ownDetails);
-  await act(() => details().click());
-  const openDialog = dialog();
-  assert.ok(openDialog);
-
-  await fixture.accept({ status: 'ready', value: { showSidebarEntry: true } });
-  assert.ok(sidebar());
-  assert.equal(details(), null);
-  assert.equal(dialog(), openDialog);
-  assert.equal(document.querySelectorAll('[role="dialog"]').length, 1);
+  await fixture.setSession('b');
+  assert.equal(launcher(), null);
+  await fixture.setSession(null);
+  assert.ok(launcher());
+  await act(() => launcher().click());
+  assert.ok(fixture.document.querySelector('[role="dialog"]'));
 });
 
-test('the sidebar launcher remains available when the host has no detail action slot', async t => {
-  const fixture = setup(t, ['sidebar.footer.action', 'shell.overlay']);
-  await fixture.accept({ status: 'ready', value: { showSidebarEntry: false } });
-  await fixture.render(ownDetails);
-  const sidebar = fixture.document.querySelector('[data-slot="sidebar.footer.action"] button');
-  assert.ok(sidebar);
-  await act(() => sidebar.click());
-  assert.ok(fixture.document.querySelector('[data-slot="shell.overlay"] [role="dialog"]'));
+test('the fallback launcher ignores the old visibility setting and applies saved search filters', async t => {
+  const fixture = setup(t, { rightSidebar: false, overlay: false });
+  await fixture.setSession('a');
+  await fixture.render();
+  await act(() => fixture.document.querySelector('main > button').click());
+  const dialog = fixture.document.querySelector('[role="dialog"]');
+  assert.ok(dialog);
+  assert.deepEqual([...dialog.querySelectorAll('input[type="checkbox"]')].map(input => input.checked), [true, true]);
 });

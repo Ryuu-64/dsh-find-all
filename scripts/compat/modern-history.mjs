@@ -33,6 +33,25 @@ async function replaceFindQuery(bar, query) {
   await input.fill(query);
   assert.equal(await input.inputValue(), query);
 }
+
+const searchLabel = 'Full-text conversation search';
+
+async function openConversationSearch(page, bar, panel) {
+  if (await panel.isVisible()) return;
+  if (await bar.isVisible()) await page.keyboard.press('Escape');
+  const leftLauncher = page.getByRole('button', { name: searchLabel, exact: true });
+  if (await leftLauncher.isVisible()) {
+    await leftLauncher.click();
+  } else {
+    const openSidebar = page.getByRole('button', { name: 'Open right sidebar', exact: true });
+    if (await openSidebar.isVisible()) await openSidebar.click();
+    if (!await panel.isVisible()) {
+      await page.getByRole('button', { name: 'Search Search conversations across all workspaces', exact: true }).click();
+    }
+  }
+  await panel.waitFor({ state: 'visible' });
+}
+
 async function searchResponse(page, dialog, query, mode, action) {
   const scope = await dialog.getByRole('checkbox', {name:'Include archived',exact:true}).isChecked()
     ? 'ordinary-including-archived' : 'ordinary-unarchived';
@@ -114,28 +133,26 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   page.findAllModernEvidence = evidence;
   const bar = page.locator('#dsh-find-all-root');
   const queryInput = bar.locator('input').first();
-  const dialog = page.getByRole('dialog', { name: 'Full-text conversation search', exact: true });
-  const rows = dialog.locator('.dsh-find-all-conversations-row');
+  const dialog = page.getByRole('dialog', { name: searchLabel, exact: true });
+  const dock = page.locator('.dsh-find-all-dock:visible');
+  const panel = dialog.or(dock);
+  const rows = panel.locator('.dsh-find-all-conversations-row');
   async function closeFind() {
     for (let tries = 0; tries < 3 && await bar.isVisible(); tries++) await page.keyboard.press('Escape');
     await bar.waitFor({ state: 'hidden' });
   }
   async function search(query, titleOnly = false) {
-    if (!await dialog.isVisible()) {
-      if (await bar.isVisible()) await closeFind();
-      await page.getByRole('button', { name: 'Full-text conversation search', exact: true }).click();
-    }
-    await dialog.waitFor({ state: 'visible' });
-    const check = dialog.getByRole('checkbox', { name: 'Titles only', exact: true });
+    await openConversationSearch(page, bar, panel);
+    const check = panel.getByRole('checkbox', { name: 'Titles only', exact: true });
     if (await check.isChecked() !== titleOnly) await check.click();
-    const searchInput = dialog.getByRole('searchbox', { name: 'Full-text conversation search', exact: true });
+    const searchInput = panel.getByRole('searchbox', { name: searchLabel, exact: true });
     await searchInput.fill('');
-    return searchResponse(page, dialog, query, titleOnly ? 'title' : 'title-body', () => searchInput.fill(query));
+    return searchResponse(page, panel, query, titleOnly ? 'title' : 'title-body', () => searchInput.fill(query));
   }
   async function openSession(label) {
     await search(`FIND_ALL_${label} synthetic compatibility`, true);
     assert.equal(await rows.count(), 1);
-    await rows.click();
+    await (await dock.isVisible() ? rows.locator('[data-search-action="title"]') : rows).click();
     await dialog.waitFor({ state: 'hidden' });
     await page.locator(`[data-find-all-session="find-all-synthetic-${label.toLowerCase()}"]`).waitFor({ state: 'visible' });
     await page.locator('[data-chat-flow]').getByText(`FIND_ALL_${label}_USER_080 synthetic user`, { exact: true }).waitFor();
@@ -252,17 +269,25 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   assert.equal(await rows.count(), 1);
   assert.ok((await rows.innerText()).includes('FIND_ALL_A_USER_001'));
   evidence.crossConversation.body = 'passed';
-  await rows.click(); await dialog.waitFor({state:'hidden'});
-  await bar.waitFor({state:'visible'});
-  assert.equal(await queryInput.inputValue(), 'FIND_ALL_A_USER_001'); await total(1);
-  evidence.crossConversation.retainedQueryHandoff = 'passed';
+  if (await dock.isVisible()) {
+    await rows.locator('[data-search-action="summary"]').click();
+    await eventually(() => page.evaluate(() =>
+      [...(CSS.highlights.get('dsh-find-all-cross-result') || [])].map(range => range.toString())),
+    value => value.length === 1 && value[0] === 'FIND_ALL_A_USER_001', 'right-sidebar result jumps to the saved match');
+    evidence.crossConversation.savedMatchJump = 'passed';
+  } else {
+    await rows.click(); await dialog.waitFor({state:'hidden'});
+    await bar.waitFor({state:'visible'});
+    assert.equal(await queryInput.inputValue(), 'FIND_ALL_A_USER_001'); await total(1);
+    evidence.crossConversation.retainedQueryHandoff = 'passed';
+  }
   await capture('modern-cross-conversation-handoff');
   await closeFind();
   await search('FIND_ALL_', true);
   assert.equal(await rows.count(), 2);
   evidence.crossConversation.title = 'passed';
   await capture('modern-cross-conversation-titles');
-  await dialog.getByRole('button', {name:'Close full-text conversation search', exact:true}).click();
+  if (await dialog.isVisible()) await dialog.getByRole('button', {name:'Close full-text conversation search', exact:true}).click();
   // Archive the completed synthetic B through the exact host's ordinary row
   // action (ArchiveSessionRowButton), not a private RPC or persistence rewrite.
   // Official source: dsh-v0.2.1-rc.3 ui-workspace/session-actions/ArchiveSession.tsx.
@@ -271,7 +296,7 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   await rowB.getByRole('button', {name:'Archive session', exact:true}).click();
   await search('FIND_ALL_B_REPLY_001');
   assert.equal(await rows.count(), 0, 'archive excluded by default');
-  const includeArchived = dialog.getByRole('checkbox', {name:'Include archived', exact:true});
+  const includeArchived = panel.getByRole('checkbox', {name:'Include archived', exact:true});
   assert.equal(await includeArchived.isChecked(), false);
   await includeArchived.click();
   // Clear/requery binds this assertion to a new request in the expanded scope.
@@ -281,6 +306,14 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   assert.equal(await rows.evaluate(row => row.tagName), 'DIV', 'archived result must not implicitly open');
   assert.equal(await page.locator('[data-find-all-session="find-all-synthetic-a"]').count(), 1, 'merely finding archive must preserve current conversation');
   await capture('modern-archived-result');
+  if (await dock.isVisible()) {
+    await rows.getByRole('button', {name:/^Unarchive:/}).click();
+    await rows.locator('[data-search-action="title"]').waitFor({state:'visible'});
+    assert.equal(await page.locator('[data-find-all-session="find-all-synthetic-a"]').count(), 1, 'unarchiving keeps the current conversation');
+    evidence.archive = {excludedByDefault:'passed', explicitInclusion:'passed', noImplicitOpen:'passed', unarchive:'passed'};
+    await capture('modern-unarchived-result');
+    return evidence;
+  }
   await rows.getByRole('button', {name:/^Unarchive and open:/}).click();
   await dialog.waitFor({state:'hidden'});
   await page.locator('[data-find-all-session="find-all-synthetic-b"]').waitFor({state:'visible'});
@@ -295,18 +328,23 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
 export async function exerciseModernProjection(page, capture) {
   const title = 'MODERN_PROJECTION synthetic compatibility';
   const bar = page.locator('#dsh-find-all-root'), input = bar.locator('input').first();
-  const dialog = page.getByRole('dialog', {name:'Full-text conversation search',exact:true});
-  async function open(title) {
+  const dialog = page.getByRole('dialog', {name:searchLabel,exact:true});
+  const dock = page.locator('.dsh-find-all-dock:visible');
+  const panel = dialog.or(dock);
+  async function open(title, sessionId) {
     for(let i=0;i<3 && await bar.isVisible();i++)await page.keyboard.press('Escape');
-    await page.getByRole('button',{name:'Full-text conversation search',exact:true}).click();
-    const titles = dialog.getByRole('checkbox',{name:'Titles only',exact:true});
+    await openConversationSearch(page, bar, panel);
+    const titles = panel.getByRole('checkbox',{name:'Titles only',exact:true});
     if(!await titles.isChecked())await titles.click();
-    const searchInput = dialog.getByRole('searchbox',{name:'Full-text conversation search',exact:true});
+    const searchInput = panel.getByRole('searchbox',{name:searchLabel,exact:true});
     await searchInput.fill('');
-    await searchResponse(page, dialog, title, 'title', () => searchInput.fill(title));
-    assert.equal(await dialog.locator('.dsh-find-all-conversations-row').count(),1,'projection session result');
-    await dialog.locator('.dsh-find-all-conversations-row').click();
-    await dialog.waitFor({state:'hidden'}); await bar.waitFor({state:'visible'});
+    await searchResponse(page, panel, title, 'title', () => searchInput.fill(title));
+    const rows = panel.locator('.dsh-find-all-conversations-row');
+    assert.equal(await rows.count(),1,'projection session result');
+    const docked = await dock.isVisible();
+    await (docked ? rows.locator('[data-search-action="title"]') : rows).click();
+    await page.locator(`[data-find-all-session="${sessionId}"]`).waitFor({state:'visible'});
+    if (!docked) await bar.waitFor({state:'visible'});
   }
   async function find(query,count,loaded=false) {
     if(!await bar.isVisible())await page.keyboard.press('Control+f');
@@ -319,7 +357,7 @@ export async function exerciseModernProjection(page, capture) {
     await bar.locator('button.count').click(); await bar.locator('input.count-input').fill(String(index));
     await bar.locator('input.count-input').press('Enter');
   }
-  await open(title);
+  await open(title, 'find-all-modern-projection');
   const secrets=page.locator('[data-chat-flow] [data-secret]');
   await eventually(()=>secrets.count(),2,'two real secret-renderer instances');
   const masked = await secrets.first().evaluate(element=>element.children[0].textContent);
@@ -341,7 +379,8 @@ export async function exerciseModernProjection(page, capture) {
   await capture('modern-projection-second-mask');
   await find('0123456789abcdef0123456789abcdef',0);
   await find('0123456789abcdef0123456789abcdef',1,true);
-  await open('FIND_ALL_A synthetic compatibility'); await open(title);
+  await open('FIND_ALL_A synthetic compatibility', 'find-all-synthetic-a');
+  await open(title, 'find-all-modern-projection');
   assert.equal(await secrets.getByRole('button',{name:'Show secret',exact:true}).count(),2,'remount restores default masks');
   await find(masked,2); await jump(1);
   await eventually(()=>page.evaluate(()=>[...(CSS.highlights.get('dsh-find-all-cur')||[])].map(r=>r.toString()).join('')),masked,'remounted mask navigates');

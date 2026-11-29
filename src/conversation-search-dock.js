@@ -102,6 +102,7 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       ready = true;
       const stop = sidebar.mounted.subscribe(follow);
       const owner = {
+        canShow: () => ready && !!foreground(),
         show() {
           const sessionId = foreground();
           focusInputFor = sessionId;
@@ -120,11 +121,13 @@ export function installSearchDock(ctx, react, ui, locale, view) {
         },
       };
       dock = owner;
+      view.availabilityChanged();
       return () => {
         ready = false;
         stop();
         stopFollowing();
         if (dock === owner) dock = null;
+        view.availabilityChanged();
       };
     });
   });

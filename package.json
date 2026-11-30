@@ -1,6 +1,6 @@
 {
   "name": "@ryuu-64/dsh-find-all",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "Full-text conversation search for DeepSeek Harness. Search across workspaces, keep results in the right sidebar, and jump to the original message.",
   "type": "module",
   "license": "MIT",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.22
+
+- Keep Search open and in place when switching conversations from the results. The selection updates as soon as the destination sidebar is ready.
+- Show a single full-text search entry wherever the right sidebar is available, with the search dialog available elsewhere.
+- Keep DSH's More actions menu above the in-conversation find bar and its options.
+- Improve the English and Chinese installation guides and package listing.
+
 ## 0.1.21
 
 - Open full-text conversation search in the DSH right sidebar. The query, filters, loaded results, and list position stay available while switching conversations.

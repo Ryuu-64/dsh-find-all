@@ -44,45 +44,50 @@ export function installSearchDock(ctx, react, ui, locale, view) {
       if (focusInputFor !== sessionId) focusInputFor = undefined;
       if (focusResult?.sessionId !== sessionId) focusResult = undefined;
       view.foregroundChanged();
+      if (resultSwitch) queueMicrotask(resultSwitch.sync);
     }
 
     function switchResult(sessionId, activate, nextFocus) {
       resultSwitch?.finish();
       focusResult = nextFocus;
       const source = foreground();
-      let frame, timer, settled;
-      const operation = { finish };
+      let retry, timeout, settled, revealed;
+      const operation = { sessionId, finish, sync };
       resultSwitch = operation;
       function finish() {
-        clearTimeout(timer);
-        cancelAnimationFrame(frame);
+        clearTimeout(timeout);
+        clearTimeout(retry);
         if (resultSwitch === operation) {
           resultSwitch = undefined;
           if (focusResult?.sessionId === sessionId) focusResult = undefined;
         }
         settled?.();
       }
+      function sync() {
+        if (resultSwitch !== operation || !settled) return;
+        const selected = foreground();
+        if (selected !== source && selected !== sessionId) return finish();
+        if (selected !== sessionId) return;
+        if (active?.sessionId === sessionId) {
+          try { finishSidebarMotion(active.element); }
+          finally { finish(); }
+          return;
+        }
+        if (revealed || retry !== undefined) return;
+        revealed = reveal(sessionId);
+        // DSH can select a session before its sidebar store is available.
+        if (!revealed) retry = setTimeout(() => {
+          retry = undefined;
+          sync();
+        }, 16);
+      }
       const update = () => {
         if (resultSwitch !== operation) return;
         if (foreground() !== source || !activate()) return finish();
         return new Promise(resolve => {
-          let revealed = false;
           settled = resolve;
-          timer = setTimeout(finish, 600);
-          function sync() {
-            const selected = foreground();
-            if (selected !== source && selected !== sessionId) return finish();
-            if (selected === sessionId) {
-              if (active?.sessionId === sessionId) {
-                finishSidebarMotion(active.element);
-                return finish();
-              }
-              // A freshly selected session may still be mounting its sidebar store.
-              if (!revealed) revealed = reveal(sessionId);
-            }
-            frame = requestAnimationFrame(sync);
-          }
-          sync();
+          timeout = setTimeout(finish, 600);
+          queueMicrotask(sync);
         });
       };
       if (typeof document.startViewTransition === 'function' &&
@@ -116,6 +121,8 @@ export function installSearchDock(ctx, react, ui, locale, view) {
           focusResult = undefined;
           view.focusResult(root.current, intent);
         }
+        // The transition is holding paint. Signal readiness after the host's layout effects.
+        if (resultSwitch?.sessionId === sessionId) queueMicrotask(resultSwitch.sync);
         return () => {
           if (active === occurrence) active = null;
         };

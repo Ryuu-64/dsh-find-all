@@ -4,7 +4,7 @@ English | [简体中文](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/
 
 npm: [@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · Maintained by [Ryuu-64](https://github.com/Ryuu-64). · [Plugin page](https://www.ryuu64.top/dsh/en/dsh-find-all/)
 
-[![dshq 100 clean](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/.dshq/badge.svg)](https://github.com/Ryuu-64/dsh-find-all/actions/workflows/dshq.yml)
+[![dshq 99 clean](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/.dshq/badge.svg)](https://github.com/Ryuu-64/dsh-find-all/actions/workflows/dshq.yml)
 
 Search saved conversation titles and messages across DeepSeek Harness workspaces from the right sidebar. Select an excerpt to jump to the original message. Use **⌘F / Ctrl+F** to search the current chat.
 

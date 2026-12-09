@@ -183,6 +183,15 @@ var BAR_ID = "dsh-find-all-root";
 			return findMatches(text, query).map(function (match) { return match.start; });
 		}
 
+		function matchesFindShortcut(event, letter) {
+			if (event.ctrlKey === event.metaKey || event.altKey || event.getModifierState?.("AltGraph")) return false;
+			if (event.keyCode === 229 || event.key === "Dead" || event.key === "Process") return false;
+			// DSH shortcuts use physical positions. Only fall back when the event lacks one.
+			var uppercase = letter.toUpperCase();
+			if (event.code && event.code !== "Unidentified") return event.code === "Key" + uppercase;
+			return event.key === letter || event.key === uppercase;
+		}
+
 		// Keyboard routing, isolated so tests can drive it with spies.
 		function createHandlers(ops) {
 			return function onKeydown(event) {
@@ -190,9 +199,8 @@ var BAR_ID = "dsh-find-all-root";
                 if (ops.matchNumberKey && ops.matchNumberKey(event)) return;
 				// Let actual modals and editors with their own find UI own their keys.
 				if (event.defaultPrevented || event.isComposing || (ops.ownsKeys && !ops.ownsKeys(event))) return;
-				var meta = event.metaKey || event.ctrlKey;
 				var key = event.key;
-				if (meta && (key === "f" || key === "F")) {
+				if (!event.shiftKey && matchesFindShortcut(event, "f")) {
 					event.preventDefault();
 					event.stopPropagation();
 					ops.open(event.target);
@@ -204,7 +212,7 @@ var BAR_ID = "dsh-find-all-root";
 					ops.close();
 					return;
 				}
-				var jumpKey = (meta && (key === "g" || key === "G")) || key === "F3";
+				var jumpKey = matchesFindShortcut(event, "g") || key === "F3";
 				if (jumpKey) {
 					event.preventDefault();
 					ops.goTo(event.shiftKey ? -1 : 1);
@@ -1791,7 +1799,7 @@ var BAR_ID = "dsh-find-all-root";
         function matchNumberKey(event) {
             if (event.target === state.countInput && state.countEdit) {
                 if (event.isComposing || event.keyCode === 229 || state.countEdit.composing) return true;
-                if (event.key === "F3" || ((event.metaKey || event.ctrlKey) && /^[gG]$/.test(event.key))) { event.preventDefault(); event.stopPropagation(); return true; }
+                if (event.key === "F3" || matchesFindShortcut(event, "g")) { event.preventDefault(); event.stopPropagation(); return true; }
                 if (event.key === "Enter" || event.key === "Escape") {
                     event.preventDefault(); event.stopPropagation();
                     if (!event.repeat) { if (event.key === "Enter") commitCountEdit(); else cancelCountEdit(true); }

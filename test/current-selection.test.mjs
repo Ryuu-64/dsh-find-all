@@ -35,6 +35,27 @@ async function rescan(h) {
   await h.advance(2000);
 }
 
+test('the match-number editor consumes physical Ctrl+G without changing the match', async t => {
+  const h = setup();
+  t.after(h.finish);
+  const view = await h.mount('find-keys');
+  view.flow.innerHTML = '<p>needle</p><p>needle</p>';
+  page(h, view);
+  const bar = h.w.document.querySelector('#dsh-find-all-root');
+  bar.querySelector('button.count').click();
+  const input = bar.querySelector('.count-input');
+  assert.equal(h.w.document.activeElement, input);
+  const event = new h.w.KeyboardEvent('keydown', {
+    ctrlKey: true, code: 'KeyG', key: 'п', bubbles: true, cancelable: true,
+  });
+  assert.equal(input.dispatchEvent(event), false);
+  assert.equal(h.w.document.activeElement, input);
+  assert.equal(h.count(), '1/2');
+  key(h, 'Escape');
+  key(h, 'п', { ctrlKey: true, code: 'KeyG' });
+  assert.equal(h.count(), '2/2');
+});
+
 test('prepend keeps selected B rather than another identical word in A or C', async () => {
   const h = setup();
   try {

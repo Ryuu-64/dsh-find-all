@@ -93,6 +93,34 @@ test("Ctrl+F and Cmd+F open the bar", () => {
 	assert.equal(rig.calls.open, 2);
 });
 
+test("physical F and G positions work with Cyrillic characters", () => {
+	const rig = keyRig();
+	rig.onKeydown(fakeEvent({ ctrlKey: true, code: "KeyF", key: "а" }));
+	rig.onKeydown(fakeEvent({ ctrlKey: true, code: "KeyG", key: "п" }));
+	rig.onKeydown(fakeEvent({ metaKey: true, shiftKey: true, code: "KeyG", key: "П" }));
+	assert.deepEqual(rig.calls, { open: 1, close: 0, next: 1, prev: 1 });
+});
+
+test("find shortcuts respect the physical key, exact modifiers and composition", () => {
+	const rig = keyRig();
+	for (const patch of [
+		{ code: "KeyY", key: "f" },
+		{ code: "KeyF", key: "а", shiftKey: true },
+		{ code: "KeyF", key: "а", altKey: true },
+		{ code: "KeyF", key: "а", metaKey: true },
+		{ code: "KeyF", key: "а", getModifierState: key => key === "AltGraph" },
+		{ code: "KeyF", key: "а", isComposing: true },
+		{ code: "KeyF", key: "а", keyCode: 229 },
+		{ code: "KeyF", key: "Dead" },
+		{ code: "KeyF", key: "Process" },
+	]) {
+		rig.onKeydown(fakeEvent({ ctrlKey: true, ...patch, preventDefault: () => assert.fail(JSON.stringify(patch)) }));
+	}
+	assert.equal(rig.calls.open, 0);
+	rig.onKeydown(fakeEvent({ ctrlKey: true, code: "Unidentified", key: "f" }));
+	assert.equal(rig.calls.open, 1);
+});
+
 test("navigation keys are ignored while the bar is closed", () => {
 	const rig = keyRig();
 	rig.onKeydown(fakeEvent({ key: "Enter" }));

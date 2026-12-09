@@ -4,6 +4,8 @@
 
 npm 包：[@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · 由 [Ryuu-64](https://github.com/Ryuu-64) 维护。 · [插件页面](https://www.ryuu64.top/dsh/dsh-find-all/)
 
+[![dshq 99 clean](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/.dshq/badge.svg)](https://github.com/Ryuu-64/dsh-find-all/actions/workflows/dshq.yml)
+
 在 DeepSeek Harness 的右栏中跨工作区搜索已保存的对话标题和正文，点摘要可直达原文。单个对话里可以用 **⌘F / Ctrl+F** 查找。
 
 ## 效果预览

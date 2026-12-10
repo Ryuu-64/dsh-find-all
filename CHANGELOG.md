@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.23
+
+- Fix in-conversation Find shortcuts on non-Latin keyboard layouts by matching physical key positions. [#42](https://github.com/Ryuu-64/dsh-find-all/issues/42)
+
 ## 0.1.22
 
 - Keep Search open and in place when switching conversations from the results. The selection updates as soon as the destination sidebar is ready.

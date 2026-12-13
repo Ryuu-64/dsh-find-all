@@ -499,7 +499,7 @@ export function installConversationSearch(ctx, react, ui, bridge) {
           !docked && h(ui.Button, { type: 'button', size: 'sm', variant: 'ghost', 'aria-label': t('close'), title: t('close'), onClick: requestClose, className: 'dsh-find-all-conversations-close' },
             ui.IconCloseOutlineRegular ? h(ui.IconCloseOutlineRegular, { size: 14 }) : '×')),
         h('div', { className: 'dsh-find-all-conversations-toolbar' },
-          h('span', { className: 'dsh-find-all-conversations-scope' }, t('scope')),
+          !docked && h('span', { className: 'dsh-find-all-conversations-scope' }, t('scope')),
           h('div', { className: 'dsh-find-all-conversations-options' }, checkbox(mode === 'title', setTitleOnly, t('titleOnly')), checkbox(includeArchived, setIncludeArchived, t('includeArchived')))),
         h('div', { ref: list, onScroll: event => { scroll = event.currentTarget.scrollTop; }, onKeyDown: moveBetweenResults, className: 'dsh-find-all-conversations-list' },
           !results.items.length && emptyStatus ? h('div', { className: 'dsh-find-all-conversations-empty' }, emptyStatus) : null,

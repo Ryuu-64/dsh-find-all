@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fixtureSessions } from './fixture-sessions.mjs';
+import { confirmCurrentRanges, setScope } from './modern-history.mjs';
 import { captureInitialSelection, assertRetainedSelection, assertCompleteFixtureRanges, assertSelectedFixtureToken } from './selection-proof.mjs';
 
 export async function seedHistory(runtimeRequire, home, workspace, { sidebarChild = false, separateWorkspaces = false } = {}) {
@@ -92,13 +93,12 @@ export async function exerciseSidebarIsolation(page, home, queryPath, capture, p
   const anchor = page.locator('[data-find-all-session="find-all-synthetic-a"]');
   const bar = page.locator('#dsh-find-all-root');
   async function assertMainScope(label) {
-    await eventually(() => bar.locator('.count').innerText(), '1/80', label);
-    const scoped = await page.evaluate(() => {
-      const flow = document.querySelector('[data-conversation-session="find-all-synthetic-a"] [data-chat-flow]');
-      const ranges = [...(CSS.highlights.get('dsh-find-all-hit') || [])];
-      return ranges.length === 80 && ranges.every(range => flow.contains(range.startContainer));
-    });
-    assert.equal(scoped, true, 'all 80 highlights belong to main A, never sidebar C');
+    await setScope(page, bar, 'whole');
+    await bar.locator('input.query').fill('FIND_ALL_A_USER_');
+    await eventually(async () => /^(80 results|\d+\/80)$/.test(await bar.locator('.count:visible').innerText()), true, label);
+    // Whole-history counts include offscreen hits. Verify ownership of
+    // the live ranges without requiring Chat to mount all 80 messages.
+    await confirmCurrentRanges(page, bar, 'FIND_ALL_A_USER_', 80, 'find-all-synthetic-a');
   }
   try {
     // Native re-enable creates a pristine plugin while both real panes remain.
@@ -109,7 +109,6 @@ export async function exerciseSidebarIsolation(page, home, queryPath, capture, p
     await page.evaluate(() => document.activeElement?.blur());
     assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
     await page.keyboard.press('Control+f');
-    await bar.locator('input').fill('FIND_ALL_A_USER_');
     await assertMainScope('first neutral shortcut searches main A beside the headerless sidebar');
     await capture('sidebar-neutral-main-scope');
     // At the installed Desktop's 1024px width the find bar overlaps the main
@@ -117,18 +116,15 @@ export async function exerciseSidebarIsolation(page, home, queryPath, capture, p
     await page.keyboard.press('Escape');
     await bar.waitFor({ state: 'hidden' });
     await anchor.click();
-    await bar.locator('input').fill('FIND_ALL_A_USER_');
     await assertMainScope('main header button uses the same target as Ctrl+F');
     await page.keyboard.press('Escape');
     await sidebar.getByText('FIND_ALL_C_USER_080 synthetic user', { exact: true }).click();
     await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.press('Control+f');
-    await bar.locator('input').fill('FIND_ALL_A_USER_');
     await assertMainScope('sidebar interaction preserves main A');
     await capture('sidebar-interaction-main-scope');
-    await bar.locator('input').fill('FIND_ALL_C_USER_');
-    await page.waitForTimeout(1200);
-    assert.equal(await bar.locator('.count').innerText(), '0/0', 'sidebar-only text is excluded from main search');
+    await bar.locator('input.query').fill('FIND_ALL_C_USER_');
+    await eventually(() => bar.locator('.count:visible').innerText(), 'No results', 'sidebar-only text is excluded from main search');
     assert.equal(await page.evaluate(() => CSS.highlights.has('dsh-find-all-hit')), false);
     await page.keyboard.press('Escape');
     const close = page.locator('[data-sidebar-right-panel] [data-dockkit-tab-close]');
@@ -136,7 +132,6 @@ export async function exerciseSidebarIsolation(page, home, queryPath, capture, p
     await close.click();
     await sidebar.waitFor({ state: 'detached' });
     await page.keyboard.press('Control+f');
-    await bar.locator('input').fill('FIND_ALL_A_USER_');
     await assertMainScope('closing the sidebar preserves main A without a preparatory main click');
     await capture('sidebar-closed-main-scope');
     return { layout: 'official rc2 embedded subagent sidebar', neutralMainScope: 'passed', mainHeaderScope: 'passed', sidebarInteractionMainScope: 'passed', sidebarTextExcluded: 'passed', sidebarCloseMainScope: 'passed', nativeResetCycles: 1 };

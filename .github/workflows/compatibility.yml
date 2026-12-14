@@ -7,7 +7,7 @@ on:
       target:
         description: Run the host matrix or one focused Web host
         type: choice
-        options: [matrix, rc2, rc3, rc5, 0.3.0-rc.1, 0.3.0-rc.2]
+        options: [matrix, rc2-and-rc5, rc2, rc3, rc5, 0.3.0-rc.1, 0.3.0-rc.2]
         default: matrix
 env:
   # Keep the full original matrix available; the button work branch runs RC2 first.
@@ -44,17 +44,17 @@ jobs:
           git rev-parse HEAD > ${{ runner.temp }}/dsh-find-all-evidence/commit.txt
       - name: Oldest exact host acceptance
         id: oldest
-        if: ${{ env.FIND_ALL_RC2_ONLY != 'true' && inputs.target != 'rc3' && inputs.target != 'rc5' && !startsWith(inputs.target, '0.3.') }}
+        if: ${{ env.FIND_ALL_RC2_ONLY != 'true' && (github.event_name == 'push' || inputs.target == 'matrix') }}
         run: node scripts/compat/web-smoke.mjs 0.1.5-rc.2 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.1.5-rc.2
       - name: Exact host 0.2.0-rc.2 acceptance
         id: current
-        if: ${{ !cancelled() && inputs.target != 'rc3' && inputs.target != 'rc5' && !startsWith(inputs.target, '0.3.') }}
+        if: ${{ !cancelled() && steps.artifact.outcome == 'success' && (github.event_name == 'push' || inputs.target == 'matrix' || inputs.target == 'rc2' || inputs.target == 'rc2-and-rc5') }}
         run: node scripts/compat/web-smoke.mjs 0.2.0-rc.2 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.0-rc.2
       - name: Exact host 0.2.2-rc.3 acceptance
-        if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && inputs.target != 'rc5' && !startsWith(inputs.target, '0.3.') && steps.artifact.outcome == 'success' }}
+        if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && steps.artifact.outcome == 'success' && (github.event_name == 'push' || inputs.target == 'matrix' || inputs.target == 'rc3') }}
         run: node scripts/compat/web-smoke.mjs 0.2.2-rc.3 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.2-rc.3
       - name: Exact host 0.2.2-rc.5 acceptance
-        if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && inputs.target != 'rc3' && !startsWith(inputs.target, '0.3.') && steps.artifact.outcome == 'success' }}
+        if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && steps.artifact.outcome == 'success' && (github.event_name == 'push' || inputs.target == 'matrix' || inputs.target == 'rc5' || inputs.target == 'rc2-and-rc5') }}
         run: node scripts/compat/web-smoke.mjs 0.2.2-rc.5 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.2-rc.5
       - name: Exact host 0.3.0-rc.1 acceptance
         if: ${{ !cancelled() && (inputs.target == 'matrix' || inputs.target == '0.3.0-rc.1') && steps.artifact.outcome == 'success' }}
@@ -95,7 +95,7 @@ jobs:
 
   windows-desktop-smoke:
     needs: web-bootstrap
-    if: ${{ !cancelled() && inputs.target != 'rc2' && inputs.target != 'rc3' && inputs.target != 'rc5' && !startsWith(inputs.target, '0.3.') && !(github.event_name == 'push' && github.ref_name == 'fix/native-find-button-and-scope-copy') }}
+    if: ${{ !cancelled() && (inputs.target == 'matrix' || (github.event_name == 'push' && github.ref_name != 'fix/native-find-button-and-scope-copy')) }}
     # Explicit second supported image distinguishes the recorded Server 2025
     # pre-plugin startup failure from plugin behavior; security stays enabled.
     runs-on: windows-2022

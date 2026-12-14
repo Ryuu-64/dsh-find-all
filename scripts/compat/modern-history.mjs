@@ -13,7 +13,7 @@ async function eventually(read, predicate, label, timeout = 60_000) {
   throw new Error(`${label}: observed ${JSON.stringify(value)}`);
 }
 
-async function setScope(page, bar, scope) {
+export async function setScope(page, bar, scope) {
   const radio = page.locator(`#dsh-find-all-root-content-panel input[type="radio"][value="${scope}"]`);
   if (await radio.isChecked()) return;
   const menu = bar.locator('.content-filter');
@@ -113,7 +113,7 @@ async function searchResponse(page, dialog, query, mode, action) {
     marks => marks.length >= value.items.length && marks.every(mark => mark.toLowerCase() === query.trim().toLowerCase()), 'rendered snippets/titles highlight this query');
   return value;
 }
-async function confirmCurrentRanges(page, bar, query, count, sessionId) {
+export async function confirmCurrentRanges(page, bar, query, count, sessionId) {
   if (count > 0 && await page.locator('#dsh-find-all-root-content-panel input[type="radio"][value="whole"]').isChecked()) {
     // Selecting the last match verifies the queried document while retaining
     // the initial last-page fixture window (no offscreen history preload).
@@ -130,7 +130,7 @@ async function confirmCurrentRanges(page, bar, query, count, sessionId) {
   }, {query,sessionId}), value => value.valid && (count === 0 ? value.count === 0 : value.count > 0), 'ranges belong to current query and expected Host session');
 }
 
-export async function exerciseModernHistory(page, capture, { hostAutoPaging = false, separateWorkspaces = false } = {}) {
+export async function exerciseModernHistory(page, capture, { hostAutoPaging = false, crossWorkspaceSurface = null } = {}) {
   const evidence = { counts: [], navigation: [], cancellations: [], crossConversation: {}, archive: 'not-run' };
   // Preserve completed checkpoints even if a later assertion fails.
   page.findAllModernEvidence = evidence;
@@ -273,40 +273,58 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   }
   evidence.cancellations.push('A/B/A switch immediately after query: correct new session results');
   await closeFind();
-  if (separateWorkspaces) {
+  if (crossWorkspaceSurface) {
     const query = 'REPLY_001';
     const result = await search(query);
-    assert.equal(await dock.isVisible(), true, 'right-sidebar search is available');
+    // The 0.2.0 dialog hands the query to Find. Later hosts have a
+    // docked result button that jumps straight to the saved message.
+    const docked = await dock.isVisible();
+    assert.equal(docked ? 'dock' : 'dialog', crossWorkspaceSurface, 'expected search surface for this host');
     assert.deepEqual(result.items.map(item => item.sessionId).sort(), ['find-all-synthetic-a', 'find-all-synthetic-b']);
     const spaces = await rows.locator('.dsh-find-all-conversations-info').allTextContents();
     assert.deepEqual(spaces.sort(), ['workspace', 'workspace-b']);
     await capture('modern-two-workspaces');
     async function filterWorkspace(from, to) {
-      await dock.getByRole('button', { name: 'Workspace · ' + from, exact: true }).click();
+      await panel.getByRole('button', { name: 'Workspace · ' + from, exact: true }).click();
       return searchResponse(page, panel, query, 'title-body', () => page.getByRole('menuitem', { name: to, exact: true }).click());
     }
     const filtered = await filterWorkspace('All workspaces', 'workspace-b');
     assert.deepEqual(filtered.items.map(item => item.sessionId), ['find-all-synthetic-b']);
     assert.equal((await filterWorkspace('workspace-b', 'All workspaces')).items.length, 2);
     evidence.crossConversation.workspaceFilter = 'passed';
-    await rows.filter({ hasText: 'FIND_ALL_B_REPLY_001' }).locator('[data-search-action="summary"]').click();
+    const hit = rows.filter({ hasText: 'FIND_ALL_B_REPLY_001' });
+    await (docked ? hit.locator('[data-search-action="summary"]') : hit).click();
     await page.locator('[data-find-all-session="find-all-synthetic-b"]').waitFor({ state:'visible' });
+    if (docked) {
+      await dock.locator('.dsh-find-all-conversations-row-error').waitFor({ state: 'hidden' });
+      assert.equal(await dock.getByRole('searchbox').inputValue(), query);
+    } else {
+      await dialog.waitFor({state:'hidden'});
+      await bar.waitFor({state:'visible'});
+      assert.equal(await queryInput.inputValue(), query);
+      await eventually(() => bar.locator('.count:visible').innerText(), value => completeCount(value, 1), 'single B reply handed to Find');
+      await queryInput.press('Enter');
+    }
     // The first paint can still say "Locating match…" and lose its range
     // during Chat's final scroll. Verify the settled destination.
-    await dock.locator('.dsh-find-all-conversations-row-error').waitFor({ state: 'hidden' });
-    await page.waitForTimeout(1200);
-    await eventually(() => page.evaluate(() => {
-      const ranges = [...(CSS.highlights.get('dsh-find-all-cross-result') || [])];
+    const destination = () => page.evaluate(key => {
+      const ranges = [...(CSS.highlights.get(key) || [])];
       if (ranges.length !== 1) return null;
       const range = ranges[0], rect = range.getBoundingClientRect();
-      const row = range.startContainer.parentElement?.closest('[data-chat-node-key]');
+      const row = range.startContainer.parentElement?.closest('[data-chat-node-key],[data-chat-anchor-key]');
       return {
         exact: range.toString() === 'REPLY_001' && row?.textContent.includes('FIND_ALL_B_REPLY_001'),
         session: row?.closest('[data-conversation-session]')?.getAttribute('data-conversation-session'),
         visible: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight,
       };
-    }), value => value?.exact && value.visible && value.session === 'find-all-synthetic-b', 'visible cross-workspace result in B');
-    assert.equal(await dock.getByRole('searchbox').inputValue(), query);
+    }, docked ? 'dsh-find-all-cross-result' : 'dsh-find-all-cur');
+    const landed = value => value?.exact && value.visible && value.session === 'find-all-synthetic-b';
+    await eventually(destination, landed, 'visible cross-workspace result in B');
+    await page.waitForTimeout(1200);
+    const settled = await destination();
+    assert.ok(landed(settled), 'cross-workspace result stays visible in B after scrolling');
+    evidence.crossConversation.settled = settled;
+    evidence.crossConversation.navigation = docked ? 'summary click' : 'dialog result then Enter';
     evidence.crossConversation.workspaces = spaces;
     evidence.crossConversation.jumpToB = 'passed';
     await capture('modern-cross-workspace-jump');
@@ -317,7 +335,7 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   evidence.crossConversation.body = 'passed';
   if (await dock.isVisible()) {
     await rows.locator('[data-search-action="summary"]').click();
-    if (separateWorkspaces) {
+    if (crossWorkspaceSurface) {
       await page.locator('[data-find-all-session="find-all-synthetic-a"]').waitFor({ state:'visible' });
       await dock.locator('.dsh-find-all-conversations-row-error').waitFor({ state: 'hidden' });
     }
@@ -377,6 +395,7 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   evidence.archive = {excludedByDefault:'passed', explicitInclusion:'passed', noImplicitOpen:'passed', unarchiveAndOpen:'passed', retainedQuery:'passed'};
   await capture('modern-unarchived-handoff');
   await closeFind();
+  if (crossWorkspaceSurface === 'dialog') await openSession('A');
   return evidence;
 }
 

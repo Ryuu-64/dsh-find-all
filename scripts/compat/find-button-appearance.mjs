@@ -1,6 +1,7 @@
 // Focused RC2 acceptance for this plugin's header entry, in the real host.
 // No copied host styles, injected components, private stores, or model calls.
 import assert from 'node:assert/strict';
+import { setScope } from './modern-history.mjs';
 
 async function metrics(button) {
   return button.evaluate(node => {
@@ -48,7 +49,7 @@ async function keyboardFocus(page, button) {
 }
 
 export async function exerciseFindButtonAppearance(page, capture) {
-  // exerciseHistory leaves synthetic A open after verifying real hot reload.
+  // The history checks leave synthetic A open.
   const find = page.locator('button[data-find-all-session="find-all-synthetic-a"]');
   const native = page.getByRole('button', {name: 'More actions', exact: true});
   await find.waitFor({state: 'visible'}); await native.waitFor({state: 'visible'});
@@ -85,9 +86,9 @@ export async function exerciseFindButtonAppearance(page, capture) {
       await find.click();
       const bar = page.locator('#dsh-find-all-root');
       await bar.waitFor({state: 'visible'});
-      if (await bar.locator('.scope').innerText() !== 'Loaded content') await bar.locator('.scope').click();
-      await bar.locator('input').fill('FIND_ALL_A_USER_080');
-      await page.waitForFunction(() => document.querySelector('#dsh-find-all-root .count')?.textContent === '1/1');
+      await setScope(page, bar, 'page');
+      await bar.locator('input.query').fill('FIND_ALL_A_USER_080');
+      await bar.locator('.count:visible').filter({hasText: /^1\/1$/}).waitFor();
       const matches = await page.evaluate(() => [...(CSS.highlights.get('dsh-find-all-hit') || [])].map(range => ({
         text: range.toString(), session: range.startContainer.parentElement.closest('[data-conversation-session]')?.getAttribute('data-conversation-session'),
       })));

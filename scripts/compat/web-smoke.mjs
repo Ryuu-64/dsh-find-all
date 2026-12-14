@@ -33,8 +33,11 @@ const home = process.env.FIND_ALL_REUSE_RUN ? fs.mkdtempSync(path.join(run, 'hom
 const workspace = path.join(home, 'workspace');
 const full = process.env.FIND_ALL_FULL_ACCEPTANCE === '1';
 const dsh03 = ['0.3.0-rc.1', '0.3.0-rc.2'].includes(version);
+const rc2 = version === '0.2.0-rc.2';
+const crossWorkspaceSurface = rc2 ? 'dialog' : (version === '0.2.2-rc.5' || dsh03) ? 'dock' : null;
 const hostAutoPaging = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || dsh03;
-const modernHistory = version.startsWith('0.2.1-') || hostAutoPaging;
+const modernProjection = version.startsWith('0.2.1-') || hostAutoPaging;
+const pagedHistory = modernProjection || rc2;
 const queryPath = path.join(run, 'content-index.sqlite');
 for (const dir of [discovery, runtime, home]) fs.mkdirSync(dir, { recursive: true });
 const manifest = { name: 'find-all-synthetic-acceptance', private: true, type: 'module', dependencies: { '@deepseek-ai/dsh': version } };
@@ -143,7 +146,7 @@ assert.equal(hash(), artifactSha256);
 const profile = path.join(env.DSH_HOME, 'profiles', 'web');
 const compatibilityFile = path.join(profile, 'compatibility.json');
 let compatibility;
-if (dsh03) {
+if (crossWorkspaceSurface) {
   const { evaluatePluginCompatibility, getDshRuntimeVersion } = runtimeRequire('@deepseek-ai/dsh-app-boot');
   const installed = JSON.parse(fs.readFileSync(path.join(profile, 'node_modules/@ryuu-64/dsh-find-all/package.json')));
   assert.equal(getDshRuntimeVersion(), version);
@@ -153,11 +156,11 @@ if (dsh03) {
 }
 let seeded;
 if (full) {
-  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: version === '0.2.0-rc.2', separateWorkspaces: dsh03 });
-  // Modern acceptance uses the plugin's public sessionQuery route; do not
-  // enable the host's separate optional SQLite full-text index.
-  if (modernHistory) await seedModernProjection(runtimeRequire, home, workspace);
-  if (!dsh03) setFixturePatch(home, modernHistory ? null : queryPath);
+  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: rc2, separateWorkspaces: !!crossWorkspaceSurface });
+  if (modernProjection) await seedModernProjection(runtimeRequire, home, workspace);
+  // Test cross-workspace search with the profile as installed. Only the
+  // older native session picker fixtures need the extra SQLite index.
+  if (!crossWorkspaceSurface) setFixturePatch(home, pagedHistory ? null : queryPath);
 }
 let serverLog = '';
 const port = process.env.FIND_ALL_WEB_PORT || '4195';
@@ -249,8 +252,8 @@ try {
   });
   await page.addLocatorHandler(deferSetup, async () => { await deferSetup.click(); });
   report.initialSessionViews = await page.locator('[data-find-all-session]').count();
-  if (dsh03 && report.initialSessionViews === 0) {
-    // The new-session page already has a right sidebar, before Chat mounts.
+  if (crossWorkspaceSurface && report.initialSessionViews === 0) {
+    // Find All's cross-workspace shortcut also works before Chat mounts.
     await page.keyboard.press('Control+Shift+Comma');
     const search = page.getByRole('searchbox', { name: 'Full-text conversation search', exact: true });
     await search.waitFor({ state: 'visible' });
@@ -283,20 +286,22 @@ try {
   if (full) {
     report.seeds = seeded;
     const capture = name => captureSafePage(page, path.join(output, name), secrets, redact);
-    report.historyEvidence = modernHistory
-      ? await exerciseModernHistory(page, capture, { hostAutoPaging, separateWorkspaces: dsh03 })
+    // 0.2.0-rc.2 has paged sessions too. Use the plugin's search instead
+    // of the Host's optional SQLite index, independent of display projection.
+    report.historyEvidence = pagedHistory
+      ? await exerciseModernHistory(page, capture, { hostAutoPaging, crossWorkspaceSurface })
       : await exerciseHistory(page, home, queryPath, capture, version);
-    if (modernHistory) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: dsh03 });
-    if (version === '0.2.0-rc.2') {
+    if (modernProjection) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: dsh03 });
+    if (rc2) {
       report.findButtonAppearance = {status: 'running', host: version};
-      report.findButtonAppearance = await exerciseFindButtonAppearance(page, name => captureSafePage(page, path.join(output, name), secrets, redact));
+      report.findButtonAppearance = await exerciseFindButtonAppearance(page, capture);
+      report.sidebarIsolation = await exerciseSidebarIsolation(page, home, null, capture);
     }
-    if (version === '0.2.0-rc.2') report.sidebarIsolation = await exerciseSidebarIsolation(page, home, queryPath, name => captureSafePage(page, path.join(output, name), secrets, redact));
     report.syntheticHistory = 'passed';
   }
   report.browserErrors = errors.map(redact);
   assert.deepEqual(errors, [], 'unhandled browser errors');
-  if (dsh03) assert.ok(!fs.existsSync(compatibilityFile), 'profile must still have no exemptions');
+  if (compatibility) assert.ok(!fs.existsSync(compatibilityFile), 'profile must still have no exemptions');
   }
 } catch (error) {
   if (report.bootstrap !== 'passed') report.bootstrap = 'failed';

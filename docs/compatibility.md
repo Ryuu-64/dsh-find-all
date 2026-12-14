@@ -1,8 +1,8 @@
-> Find All `0.1.25` adds Harness `0.3.0-rc.1` (DSH NEXT `2.0.27-next`). DSH `0.2.2-rc.5` is supported from Find All `0.1.20`. DSH `0.2.2-rc.3` is supported from `0.1.16`. Earlier targets remain in the [package manifest](../package.json). The [0.1.15 / DSH 0.2.1-rc.3 review](rc3-compatibility.md) records separate historical evidence.
+> Find All `0.1.25` adds Harness `0.3.0-rc.2` and `0.3.0-rc.1` (DSH NEXT `2.0.27-next`). DSH `0.2.2-rc.5` is supported from Find All `0.1.20`. DSH `0.2.2-rc.3` is supported from `0.1.16`. Earlier targets remain in the [package manifest](../package.json). The [0.1.15 / DSH 0.2.1-rc.3 review](rc3-compatibility.md) records separate historical evidence.
 
-## DSH 0.3.0-rc.1
+## DSH 0.3.0-rc.2 and 0.3.0-rc.1
 
-On 2026-12-14 the official `@deepseek-ai/dsh@0.3.0-rc.1` CLI installed the packed Find All `0.1.25` candidate in a fresh Windows Web profile. All four DSH peer ranges admit this exact release. The host's `evaluatePluginCompatibility` reported no unmet requirements. The run used neither `allow-version` nor a profile `compatibility.json`.
+On 2026-12-14 the official `@deepseek-ai/dsh` CLI for each release installed the same packed Find All `0.1.25` candidate in a separate fresh Windows Web profile. All four DSH peer ranges admit both exact releases. Both hosts' `evaluatePluginCompatibility` checks reported no unmet requirements. Neither run used `allow-version` or a profile `compatibility.json`.
 
 The browser checks used Chromium 141.0.7390.37 at 1400×900 with Node 24.22.3 and synthetic conversations. No account or model call was needed.
 
@@ -12,7 +12,7 @@ The browser checks used Chromium 141.0.7390.37 at 1400×900 with Node 24.22.3 an
 
 The server reads `observation.data.readEvents(0, cursor + 1)` once for both title and body because a live view can grow after observation. Earlier hosts retain the `observation.events` path. Current-session history still uses `session.follow`, `session.page` and `loadThrough`.
 
-To repeat the Web run with a freshly packed checkout, select `0.3.0-rc.1` in **Candidate Web compatibility**. This verification covers the npm Web host. The packaged NEXT desktop app and the full historical host matrix were outside this run.
+To repeat a Web run with a freshly packed checkout, select `0.3.0-rc.2` or `0.3.0-rc.1` in **Candidate Web compatibility**. The short `rc2` option targets the older `0.2.0-rc.2`. This verification covers the npm Web hosts. The packaged NEXT desktop app and the full historical host matrix were outside these runs.
 
 ## Find All 0.1.21 · right-sidebar search
 

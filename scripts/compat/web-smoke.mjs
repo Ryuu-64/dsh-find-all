@@ -32,8 +32,8 @@ const runtime = path.join(run, 'runtime');
 const home = process.env.FIND_ALL_REUSE_RUN ? fs.mkdtempSync(path.join(run, 'home-')) : path.join(run, 'home');
 const workspace = path.join(home, 'workspace');
 const full = process.env.FIND_ALL_FULL_ACCEPTANCE === '1';
-const rc1 = version === '0.3.0-rc.1';
-const hostAutoPaging = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || rc1;
+const dsh03 = ['0.3.0-rc.1', '0.3.0-rc.2'].includes(version);
+const hostAutoPaging = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || dsh03;
 const modernHistory = version.startsWith('0.2.1-') || hostAutoPaging;
 const queryPath = path.join(run, 'content-index.sqlite');
 for (const dir of [discovery, runtime, home]) fs.mkdirSync(dir, { recursive: true });
@@ -78,7 +78,7 @@ const overrides = { ...vendorVersions };
 const manifests = {};
 // 0.3 pins the DSH graph exactly. Use the official graph directly and
 // verify every installed DSH package against the target below.
-while (!reuseRuntime && !rc1 && queue.length) {
+while (!reuseRuntime && !dsh03 && queue.length) {
   const batch = queue.splice(0, 12);
   const records = await Promise.all(batch.map(name => new Promise((resolve, reject) => {
     const npm = npmCommand(['view', `${name}@${version}`, '--json']);
@@ -108,7 +108,7 @@ while (!reuseRuntime && !rc1 && queue.length) {
   }
 }
 if (!reuseRuntime) {
-  if (!rc1) {
+  if (!dsh03) {
     manifest.overrides = overrides;
     fs.writeFileSync(path.join(output, 'target-manifests.json'), JSON.stringify(manifests, null, 2));
   }
@@ -143,7 +143,7 @@ assert.equal(hash(), artifactSha256);
 const profile = path.join(env.DSH_HOME, 'profiles', 'web');
 const compatibilityFile = path.join(profile, 'compatibility.json');
 let compatibility;
-if (rc1) {
+if (dsh03) {
   const { evaluatePluginCompatibility, getDshRuntimeVersion } = runtimeRequire('@deepseek-ai/dsh-app-boot');
   const installed = JSON.parse(fs.readFileSync(path.join(profile, 'node_modules/@ryuu-64/dsh-find-all/package.json')));
   assert.equal(getDshRuntimeVersion(), version);
@@ -153,11 +153,11 @@ if (rc1) {
 }
 let seeded;
 if (full) {
-  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: version === '0.2.0-rc.2', separateWorkspaces: rc1 });
+  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: version === '0.2.0-rc.2', separateWorkspaces: dsh03 });
   // Modern acceptance uses the plugin's public sessionQuery route; do not
   // enable the host's separate optional SQLite full-text index.
   if (modernHistory) await seedModernProjection(runtimeRequire, home, workspace);
-  if (!rc1) setFixturePatch(home, modernHistory ? null : queryPath);
+  if (!dsh03) setFixturePatch(home, modernHistory ? null : queryPath);
 }
 let serverLog = '';
 const port = process.env.FIND_ALL_WEB_PORT || '4195';
@@ -249,7 +249,7 @@ try {
   });
   await page.addLocatorHandler(deferSetup, async () => { await deferSetup.click(); });
   report.initialSessionViews = await page.locator('[data-find-all-session]').count();
-  if (rc1 && report.initialSessionViews === 0) {
+  if (dsh03 && report.initialSessionViews === 0) {
     // The new-session page already has a right sidebar, before Chat mounts.
     await page.keyboard.press('Control+Shift+Comma');
     const search = page.getByRole('searchbox', { name: 'Full-text conversation search', exact: true });
@@ -284,9 +284,9 @@ try {
     report.seeds = seeded;
     const capture = name => captureSafePage(page, path.join(output, name), secrets, redact);
     report.historyEvidence = modernHistory
-      ? await exerciseModernHistory(page, capture, { hostAutoPaging, separateWorkspaces: rc1 })
+      ? await exerciseModernHistory(page, capture, { hostAutoPaging, separateWorkspaces: dsh03 })
       : await exerciseHistory(page, home, queryPath, capture, version);
-    if (modernHistory) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: rc1 });
+    if (modernHistory) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: dsh03 });
     if (version === '0.2.0-rc.2') {
       report.findButtonAppearance = {status: 'running', host: version};
       report.findButtonAppearance = await exerciseFindButtonAppearance(page, name => captureSafePage(page, path.join(output, name), secrets, redact));
@@ -296,7 +296,7 @@ try {
   }
   report.browserErrors = errors.map(redact);
   assert.deepEqual(errors, [], 'unhandled browser errors');
-  if (rc1) assert.ok(!fs.existsSync(compatibilityFile), 'profile must still have no exemptions');
+  if (dsh03) assert.ok(!fs.existsSync(compatibilityFile), 'profile must still have no exemptions');
   }
 } catch (error) {
   if (report.bootstrap !== 'passed') report.bootstrap = 'failed';

@@ -28,7 +28,9 @@ dsh plugin --profile desktop add @ryuu-64/dsh-find-all
 dsh plugin --profile web add @ryuu-64/dsh-find-all
 ```
 
-DSH NEXT `2.0.27-next` uses Harness `0.3.0-rc.1`. Use Find All `0.1.25` for that host. Until it is published, run `npm pack` from this checkout and replace the package name above with `./ryuu-64-dsh-find-all-0.1.25.tgz`. No version exemption is needed. The new host was tested on Web. Support for `0.2.2-rc.5` and earlier listed hosts continues. See the [compatibility notes](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md).
+Find All `0.1.25` supports Harness `0.3.0-rc.2` and `0.3.0-rc.1` without version exemptions. DSH NEXT `2.0.27-next` includes rc.1. Both hosts were tested on Web. Support for `0.2.2-rc.5` and earlier listed hosts continues. See the [compatibility notes](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md).
+
+To install a local build, run `npm pack` from this checkout and replace the package name above with `./ryuu-64-dsh-find-all-0.1.25.tgz`.
 
 Remove an installed `dsh-find-bar` first to avoid a shortcut conflict.
 

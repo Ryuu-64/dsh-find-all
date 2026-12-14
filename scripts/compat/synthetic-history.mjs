@@ -7,25 +7,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { fixtureSessions } from './fixture-sessions.mjs';
 import { captureInitialSelection, assertRetainedSelection, assertCompleteFixtureRanges, assertSelectedFixtureToken } from './selection-proof.mjs';
 
-export async function seedHistory(runtimeRequire, home, workspace, { sidebarChild = false } = {}) {
+export async function seedHistory(runtimeRequire, home, workspace, { sidebarChild = false, separateWorkspaces = false } = {}) {
   const load = name => import(pathToFileURL(runtimeRequire.resolve(name)).href);
-  const { Session, SessionId, SESSION_FORMAT_VERSION } = await load('@deepseek-ai/dsh-session');
+  const { SessionId, SESSION_FORMAT_VERSION } = await load('@deepseek-ai/dsh-session');
   const { createUserMessage, createAssistantMessage, createSystemMessage } = await load('@deepseek-ai/dsh-llm');
   const { Context } = await load('@deepseek-ai/cordis');
-  const jsonl = await load('@deepseek-ai/dsh-session-persistence-jsonl');
-  const Jsonl = jsonl.default ?? jsonl;
   const descriptor = sidebarChild ? (await load('@deepseek-ai/dsh-subagent')).snapshotSubagentDescriptor : null;
   const createdAt = Date.now() - 60_000;
   fs.mkdirSync(workspace, { recursive: true });
   const ctx = new Context();
   const summary = [];
   try {
-    await ctx.plugin(Jsonl, { root: path.join(home, '.dsh', 'sessions') });
+    const create = await fixtureSessions(ctx, load, home);
     for (const label of sidebarChild ? ['A', 'B', 'C'] : ['A', 'B']) {
       const id = SessionId(`find-all-synthetic-${label.toLowerCase()}`);
-      const session = Session.create(id);
+      const cwd = separateWorkspaces && label === 'B' ? path.join(home, 'workspace-b') : workspace;
+      fs.mkdirSync(cwd, { recursive: true });
+      const { session, save } = await create({
+        version: SESSION_FORMAT_VERSION, id, createdAt,
+        isSeeded: false, cwd, delegationDepth: label === 'C' ? 1 : 0,
+        ...(label === 'C' ? { parentSession: SessionId('find-all-synthetic-a'), origin: 'subagent' } : {}),
+      });
       for (let turn = 1; turn <= 80; turn++) {
         session.append('turn/start', { turn });
         session.append('step/start', { turn, step: 1 });
@@ -63,15 +68,8 @@ export async function seedHistory(runtimeRequire, home, workspace, { sidebarChil
         session.append('step/end', { turn, step: 1 });
         session.append('turn/end', { turn, reason: { kind: 'completed' } });
       }
-      const events = session.snapshotEvents();
+      const events = await save();
       assert.equal(events.at(-1).type, 'turn/end');
-      const handle = await ctx.sessionPersistence.create({
-        version: SESSION_FORMAT_VERSION, id, createdAt,
-        isSeeded: false, cwd: workspace, delegationDepth: label === 'C' ? 1 : 0,
-        ...(label === 'C' ? { parentSession: SessionId('find-all-synthetic-a'), origin: 'subagent' } : {}),
-      });
-      await handle.append(events);
-      await handle.close();
       summary.push({ id, events: events.length, turns: 80 });
     }
   } finally { await ctx.fiber.dispose(); }

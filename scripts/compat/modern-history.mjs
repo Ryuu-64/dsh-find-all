@@ -130,7 +130,7 @@ async function confirmCurrentRanges(page, bar, query, count, sessionId) {
   }, {query,sessionId}), value => value.valid && (count === 0 ? value.count === 0 : value.count > 0), 'ranges belong to current query and expected Host session');
 }
 
-export async function exerciseModernHistory(page, capture, { hostAutoPaging = false } = {}) {
+export async function exerciseModernHistory(page, capture, { hostAutoPaging = false, separateWorkspaces = false } = {}) {
   const evidence = { counts: [], navigation: [], cancellations: [], crossConversation: {}, archive: 'not-run' };
   // Preserve completed checkpoints even if a later assertion fails.
   page.findAllModernEvidence = evidence;
@@ -273,12 +273,54 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   }
   evidence.cancellations.push('A/B/A switch immediately after query: correct new session results');
   await closeFind();
+  if (separateWorkspaces) {
+    const query = 'REPLY_001';
+    const result = await search(query);
+    assert.equal(await dock.isVisible(), true, 'right-sidebar search is available');
+    assert.deepEqual(result.items.map(item => item.sessionId).sort(), ['find-all-synthetic-a', 'find-all-synthetic-b']);
+    const spaces = await rows.locator('.dsh-find-all-conversations-info').allTextContents();
+    assert.deepEqual(spaces.sort(), ['workspace', 'workspace-b']);
+    await capture('modern-two-workspaces');
+    async function filterWorkspace(from, to) {
+      await dock.getByRole('button', { name: 'Workspace · ' + from, exact: true }).click();
+      return searchResponse(page, panel, query, 'title-body', () => page.getByRole('menuitem', { name: to, exact: true }).click());
+    }
+    const filtered = await filterWorkspace('All workspaces', 'workspace-b');
+    assert.deepEqual(filtered.items.map(item => item.sessionId), ['find-all-synthetic-b']);
+    assert.equal((await filterWorkspace('workspace-b', 'All workspaces')).items.length, 2);
+    evidence.crossConversation.workspaceFilter = 'passed';
+    await rows.filter({ hasText: 'FIND_ALL_B_REPLY_001' }).locator('[data-search-action="summary"]').click();
+    await page.locator('[data-find-all-session="find-all-synthetic-b"]').waitFor({ state:'visible' });
+    // The first paint can still say "Locating match…" and lose its range
+    // during Chat's final scroll. Verify the settled destination.
+    await dock.locator('.dsh-find-all-conversations-row-error').waitFor({ state: 'hidden' });
+    await page.waitForTimeout(1200);
+    await eventually(() => page.evaluate(() => {
+      const ranges = [...(CSS.highlights.get('dsh-find-all-cross-result') || [])];
+      if (ranges.length !== 1) return null;
+      const range = ranges[0], rect = range.getBoundingClientRect();
+      const row = range.startContainer.parentElement?.closest('[data-chat-node-key]');
+      return {
+        exact: range.toString() === 'REPLY_001' && row?.textContent.includes('FIND_ALL_B_REPLY_001'),
+        session: row?.closest('[data-conversation-session]')?.getAttribute('data-conversation-session'),
+        visible: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight,
+      };
+    }), value => value?.exact && value.visible && value.session === 'find-all-synthetic-b', 'visible cross-workspace result in B');
+    assert.equal(await dock.getByRole('searchbox').inputValue(), query);
+    evidence.crossConversation.workspaces = spaces;
+    evidence.crossConversation.jumpToB = 'passed';
+    await capture('modern-cross-workspace-jump');
+  }
   await search('FIND_ALL_A_USER_001');
   assert.equal(await rows.count(), 1);
   assert.ok((await rows.innerText()).includes('FIND_ALL_A_USER_001'));
   evidence.crossConversation.body = 'passed';
   if (await dock.isVisible()) {
     await rows.locator('[data-search-action="summary"]').click();
+    if (separateWorkspaces) {
+      await page.locator('[data-find-all-session="find-all-synthetic-a"]').waitFor({ state:'visible' });
+      await dock.locator('.dsh-find-all-conversations-row-error').waitFor({ state: 'hidden' });
+    }
     await eventually(() => page.evaluate(() =>
       [...(CSS.highlights.get('dsh-find-all-cross-result') || [])].map(range => range.toString())),
     value => value.length === 1 && value[0] === 'FIND_ALL_A_USER_001', 'right-sidebar result jumps to the saved match');
@@ -338,7 +380,7 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   return evidence;
 }
 
-export async function exerciseModernProjection(page, capture) {
+export async function exerciseModernProjection(page, capture, { checkPathPresence = false } = {}) {
   const title = 'MODERN_PROJECTION synthetic compatibility';
   const bar = page.locator('#dsh-find-all-root'), input = bar.locator('input').first();
   const dialog = page.getByRole('dialog', {name:searchLabel,exact:true});
@@ -377,6 +419,15 @@ export async function exerciseModernProjection(page, capture) {
   assert.ok(masked && !masked.includes('0123456789abcdef'));
   await find('src/deep/',0);
   await find('compatibility-label.txt',2);
+  if (checkPathPresence) {
+    await eventually(() => page.locator('[data-chat-flow] [data-ref-chip="file"]').count(), 1, 'one confirmed file chip');
+    await eventually(() => page.evaluate(() => {
+      const [range] = CSS.highlights.get('dsh-find-all-cur') || [];
+      return range?.toString() === 'compatibility-label.txt' &&
+        range.startContainer.parentElement.closest('[data-chat-node-key]')?.textContent.includes('@src/missing/compatibility-label.txt');
+    }), true, 'second label lands inside the unconfirmed mention');
+    await capture('modern-unconfirmed-file-label');
+  }
   await jump(1);
   await eventually(()=>page.evaluate(()=>[...(CSS.highlights.get('dsh-find-all-cur')||[])].map(r=>r.toString()).join('')), 'compatibility-label.txt','real projected file-label range');
   await capture('modern-projection-file-label');
@@ -398,5 +449,5 @@ export async function exerciseModernProjection(page, capture) {
   await find(masked,2); await jump(1);
   await eventually(()=>page.evaluate(()=>[...(CSS.highlights.get('dsh-find-all-cur')||[])].map(r=>r.toString()).join('')),masked,'remounted mask navigates');
   await capture('modern-projection-remasked');
-  return {fileLabels:2,defaultMasks:2,revealInvalidation:'passed',secondMaskNavigation:'passed',hiddenFragmentWhole:0,revealedFragmentLoaded:1,remount:'passed'};
+  return {fileLabels:2,...(checkPathPresence ? {unconfirmedFileLabel:'passed'} : {}),defaultMasks:2,revealInvalidation:'passed',secondMaskNavigation:'passed',hiddenFragmentWhole:0,revealedFragmentLoaded:1,remount:'passed'};
 }

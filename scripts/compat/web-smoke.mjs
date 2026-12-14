@@ -32,7 +32,8 @@ const runtime = path.join(run, 'runtime');
 const home = process.env.FIND_ALL_REUSE_RUN ? fs.mkdtempSync(path.join(run, 'home-')) : path.join(run, 'home');
 const workspace = path.join(home, 'workspace');
 const full = process.env.FIND_ALL_FULL_ACCEPTANCE === '1';
-const hostAutoPaging = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(version);
+const rc1 = version === '0.3.0-rc.1';
+const hostAutoPaging = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || rc1;
 const modernHistory = version.startsWith('0.2.1-') || hostAutoPaging;
 const queryPath = path.join(run, 'content-index.sqlite');
 for (const dir of [discovery, runtime, home]) fs.mkdirSync(dir, { recursive: true });
@@ -45,6 +46,7 @@ for (const name of Object.keys(env)) {
 }
 Object.assign(env, {
   HOME: home,
+  USERPROFILE: home,
   XDG_DATA_HOME: path.join(home, '.local/share'),
   XDG_CACHE_HOME: path.join(home, '.cache'),
   XDG_CONFIG_HOME: path.join(home, '.config'),
@@ -69,12 +71,14 @@ function npmInstall(dir, filename) {
 const reuseRuntime = !!process.env.FIND_ALL_REUSE_RUN && fs.existsSync(path.join(runtime, 'package-lock.json'));
 const seen = new Set(['@deepseek-ai/dsh']);
 let queue = ['@deepseek-ai/dsh'];
-// Each pin comes from vendor/*/package.json at that exact official release tag.
+// Vendor pins come from the release tag or the exact npm host's strict install.
 const vendorVersions = JSON.parse(fs.readFileSync(new URL('./vendor-versions.json', import.meta.url)))[version];
 assert.ok(vendorVersions, 'vendor baseline must be researched for this target');
 const overrides = { ...vendorVersions };
 const manifests = {};
-while (!reuseRuntime && queue.length) {
+// 0.3 pins the DSH graph exactly. Use the official graph directly and
+// verify every installed DSH package against the target below.
+while (!reuseRuntime && !rc1 && queue.length) {
   const batch = queue.splice(0, 12);
   const records = await Promise.all(batch.map(name => new Promise((resolve, reject) => {
     const npm = npmCommand(['view', `${name}@${version}`, '--json']);
@@ -103,11 +107,13 @@ while (!reuseRuntime && queue.length) {
     }
   }
 }
-manifest.overrides = overrides;
 if (!reuseRuntime) {
-fs.writeFileSync(path.join(output, 'target-manifests.json'), JSON.stringify(manifests, null, 2));
-fs.writeFileSync(path.join(runtime, 'package.json'), JSON.stringify(manifest));
-npmInstall(runtime, 'exact-install.log');
+  if (!rc1) {
+    manifest.overrides = overrides;
+    fs.writeFileSync(path.join(output, 'target-manifests.json'), JSON.stringify(manifests, null, 2));
+  }
+  fs.writeFileSync(path.join(runtime, 'package.json'), JSON.stringify(manifest));
+  npmInstall(runtime, 'exact-install.log');
 }
 const runtimeRequire = createRequire(path.join(runtime, 'node_modules/@deepseek-ai/dsh/package.json'));
 const exactLockText = fs.readFileSync(path.join(runtime, 'package-lock.json'), 'utf8');
@@ -134,29 +140,43 @@ try {
   execFileSync(process.execPath, [bin, 'plugin', '--profile', 'web', 'add', artifact, '--ignore-scripts'], { cwd: runtime, env, stdio: ['ignore', installLog, installLog], timeout: 300_000 });
 } finally { fs.closeSync(installLog); }
 assert.equal(hash(), artifactSha256);
+const profile = path.join(env.DSH_HOME, 'profiles', 'web');
+const compatibilityFile = path.join(profile, 'compatibility.json');
+let compatibility;
+if (rc1) {
+  const { evaluatePluginCompatibility, getDshRuntimeVersion } = runtimeRequire('@deepseek-ai/dsh-app-boot');
+  const installed = JSON.parse(fs.readFileSync(path.join(profile, 'node_modules/@ryuu-64/dsh-find-all/package.json')));
+  assert.equal(getDshRuntimeVersion(), version);
+  assert.equal(evaluatePluginCompatibility(installed), undefined);
+  assert.ok(!fs.existsSync(compatibilityFile), 'acceptance must not use profile exemptions');
+  compatibility = { installed: installed.version, requirements: 'passed', exemptions: false };
+}
 let seeded;
 if (full) {
-  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: version === '0.2.0-rc.2' });
+  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: version === '0.2.0-rc.2', separateWorkspaces: rc1 });
   // Modern acceptance uses the plugin's public sessionQuery route; do not
   // enable the host's separate optional SQLite full-text index.
   if (modernHistory) await seedModernProjection(runtimeRequire, home, workspace);
-  setFixturePatch(home, modernHistory ? null : queryPath);
+  if (!rc1) setFixturePatch(home, modernHistory ? null : queryPath);
 }
 let serverLog = '';
-const server = spawn(process.execPath, [bin, '--profile', 'web', '--no-open', '--host', '127.0.0.1', '--port', '4195'], { cwd: full ? workspace : runtime, env });
+const port = process.env.FIND_ALL_WEB_PORT || '4195';
+assert.match(port, /^\d{1,5}$/);
+const server = spawn(process.execPath, [bin, '--profile', 'web', '--no-open', '--host', '127.0.0.1', '--port', port], { cwd: full ? workspace : runtime, env });
 server.stdout.on('data', data => serverLog += data);
 server.stderr.on('data', data => serverLog += data);
 let browser, page;
-const report = { version, artifactSha256, bootstrap: 'pending', syntheticHistory: 'not-run', findButtonAppearance: {status: 'not-run'}, desktop: 'not-run' };
+const report = { version, artifactSha256, compatibility, bootstrap: 'pending', syntheticHistory: 'not-run', findButtonAppearance: {status: 'not-run'}, desktop: 'not-run' };
 try {
   let url;
   for (let elapsed = 0; elapsed < 180; elapsed++) {
-    url = serverLog.match(/http:\/\/127\.0\.0\.1:4195\/\?token=[^\s]+/)?.[0];
+    url = serverLog.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[^\s]+/)?.[0];
     if (url) break;
     assert.equal(server.exitCode, null, 'host exited before startup');
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
   assert.ok(url, 'host startup did not provide its temporary local URL');
+  assert.equal(new URL(url).port, port);
   secrets.add(new URL(url).searchParams.get('token'));
   let ready = false;
   for (let elapsed = 0; elapsed < 60; elapsed++) {
@@ -181,6 +201,7 @@ try {
   } else {
   browser = await chromium.launch({ headless: true, env, ...(process.env.FIND_ALL_CHROMIUM_PATH ? { executablePath: process.env.FIND_ALL_CHROMIUM_PATH } : {}) });
   page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });
+  report.environment = { browser: browser.version(), node: process.version, platform: process.platform, viewport: page.viewportSize() };
   // Keep only structural evidence of the first shortcut routing, never input
   // values, text, URLs or session contents. This distinguishes host auto-focus
   // and nested composer phases from an explicit conversation selection.
@@ -228,7 +249,14 @@ try {
   });
   await page.addLocatorHandler(deferSetup, async () => { await deferSetup.click(); });
   report.initialSessionViews = await page.locator('[data-find-all-session]').count();
-  if (hostAutoPaging && report.initialSessionViews === 0) {
+  if (rc1 && report.initialSessionViews === 0) {
+    // The new-session page already has a right sidebar, before Chat mounts.
+    await page.keyboard.press('Control+Shift+Comma');
+    const search = page.getByRole('searchbox', { name: 'Full-text conversation search', exact: true });
+    await search.waitFor({ state: 'visible' });
+    assert.ok(await search.evaluate(input => input === document.activeElement));
+    await captureSafePage(page, path.join(output, 'empty-session-find'), secrets, redact);
+  } else if (hostAutoPaging && report.initialSessionViews === 0) {
     // The new workspace starts without a conversation. Start from the
     // sidebar, and exercise Ctrl+F later in an opened synthetic conversation.
     await page.getByRole('button', { name: 'Full-text conversation search', exact: true }).click();
@@ -256,9 +284,9 @@ try {
     report.seeds = seeded;
     const capture = name => captureSafePage(page, path.join(output, name), secrets, redact);
     report.historyEvidence = modernHistory
-      ? await exerciseModernHistory(page, capture, { hostAutoPaging })
+      ? await exerciseModernHistory(page, capture, { hostAutoPaging, separateWorkspaces: rc1 })
       : await exerciseHistory(page, home, queryPath, capture, version);
-    if (modernHistory) report.projectionEvidence = await exerciseModernProjection(page, capture);
+    if (modernHistory) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: rc1 });
     if (version === '0.2.0-rc.2') {
       report.findButtonAppearance = {status: 'running', host: version};
       report.findButtonAppearance = await exerciseFindButtonAppearance(page, name => captureSafePage(page, path.join(output, name), secrets, redact));
@@ -268,6 +296,7 @@ try {
   }
   report.browserErrors = errors.map(redact);
   assert.deepEqual(errors, [], 'unhandled browser errors');
+  if (rc1) assert.ok(!fs.existsSync(compatibilityFile), 'profile must still have no exemptions');
   }
 } catch (error) {
   if (report.bootstrap !== 'passed') report.bootstrap = 'failed';

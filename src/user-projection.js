@@ -45,17 +45,25 @@ export function projectUserTextNodes(nodes, raw) {
 	}
 	if (cursor !== raw.length) return result([], [issue("invalid-user-projection", "Host user-text evaluation did not cover the original document in order")]);
 	const blocks = [], errors = [];
-	let text = "";
+	let text = "", references = [];
 	const flush = () => {
-		if (text !== "") blocks.push({ text, index: blocks.length });
+		if (text !== "") blocks.push({ text, index: blocks.length, ...(references.length ? { references } : {}) });
 		text = "";
+		references = [];
 	};
 	for (const node of nodes) {
 		const display = displayText(node, raw);
 		if (display === undefined) {
 			flush();
 			errors.push(issue("unsupported-user-node", "A user-text display node is unsupported or invalid; its raw fallback was not indexed"));
-		} else text += display;
+		} else {
+			// Chat may show the original spelling until it confirms the path.
+			// Keep only offsets so the searchable text remains the label.
+			if ((node.id === "file" || node.id === "folder") && display) {
+				references.push({ offset: text.length, length: display.length, start: node.start, end: node.end });
+			}
+			text += display;
+		}
 	}
 	flush();
 	return { ...result(blocks, errors), ...(nodes.some((node) => node.id === "secret") ? { defaultMasked: true } : {}) };

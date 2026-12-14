@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.25 (unreleased)
+
+- Support Harness `0.3.0-rc.1` in DSH NEXT `2.0.27-next` without a version exemption. Keep all previous host targets.
+- Restore whole-conversation find on React 19.3.1 and keep the React 18 renderer for earlier hosts.
+- Locate file and folder labels even when Chat shows the original mention while checking the path or when the path is missing.
+- Read cross-workspace titles and excerpts at the same observation cursor with the new SessionData API.
+
 ## 0.1.24
 
 - Filter full-text search by workspace and archive status. Combine a specific workspace or Ungrouped with unarchived, archived-only, or all conversations, and use Titles only when needed.

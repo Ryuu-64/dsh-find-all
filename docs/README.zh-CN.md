@@ -28,7 +28,7 @@ dsh plugin --profile desktop add @ryuu-64/dsh-find-all
 dsh plugin --profile web add @ryuu-64/dsh-find-all
 ```
 
-这套操作适用 DSH `0.2.2-rc.5`。各版本的实测环境和限制见[兼容说明](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md)。
+DSH NEXT `2.0.27-next` 内置 Harness `0.3.0-rc.1`，请使用 Find All `0.1.25`。在该版本发布到 npm 前，可在本仓库运行 `npm pack`，再把上述命令中的包名换成 `./ryuu-64-dsh-find-all-0.1.25.tgz`。无需版本豁免。新宿主已在 Web 版验证，原有 `0.2.2-rc.5` 等版本继续支持。实测环境和限制见[兼容说明](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md)。
 
 如已安装 `dsh-find-bar`，请先移除它，避免快捷键冲突。
 

@@ -1,4 +1,18 @@
-> DSH `0.2.2-rc.5` is supported from Find All `0.1.20`. DSH `0.2.2-rc.3` is supported from `0.1.16`. Earlier targets remain in the [package manifest](../package.json). The [0.1.15 / DSH 0.2.1-rc.3 review](rc3-compatibility.md) records separate historical evidence.
+> Find All `0.1.25` adds Harness `0.3.0-rc.1` (DSH NEXT `2.0.27-next`). DSH `0.2.2-rc.5` is supported from Find All `0.1.20`. DSH `0.2.2-rc.3` is supported from `0.1.16`. Earlier targets remain in the [package manifest](../package.json). The [0.1.15 / DSH 0.2.1-rc.3 review](rc3-compatibility.md) records separate historical evidence.
+
+## DSH 0.3.0-rc.1
+
+On 2026-12-14 the official `@deepseek-ai/dsh@0.3.0-rc.1` CLI installed the packed Find All `0.1.25` candidate in a fresh Windows Web profile. All four DSH peer ranges admit this exact release. The host's `evaluatePluginCompatibility` reported no unmet requirements. The run used neither `allow-version` nor a profile `compatibility.json`.
+
+The browser checks used Chromium 141.0.7390.37 at 1400×900 with Node 24.22.3 and synthetic conversations. No account or model call was needed.
+
+- **Cross-workspace search** opened with Ctrl+Shift+Comma. The same reply text returned one result in each of two workspaces. Filtering to the second workspace returned only its session. Selecting the excerpt opened that session, kept the query, and highlighted the exact text in the first reply. Title search, archive filtering and unarchive also passed.
+- **Ctrl+F** matched the rendered window in Loaded content and counted 80 user messages, 80 replies and 160 shared-prefix matches in Whole conversation. Selecting hit 1 brought the first user message and the first reply into view in separate histories. The exact highlighted ranges stayed visible after scrolling settled. Query replacement, closing and A/B/A switching cleared stale results.
+- **Display text** uses the host's React with the corresponding bundled React DOM static renderer. The React 18 renderer cannot run React 19.3.1 hooks. File and folder mentions remain searchable by label in whole-history mode. Chat may show an unconfirmed path verbatim. Find All verifies that spelling before mapping a label back to it. Use Loaded content to search a displayed directory prefix. Checks covered an existing file, a missing file, two masked synthetic secrets, reveal and remount.
+
+The server reads `observation.data.readEvents(0, cursor + 1)` once for both title and body because a live view can grow after observation. Earlier hosts retain the `observation.events` path. Current-session history still uses `session.follow`, `session.page` and `loadThrough`.
+
+To repeat the Web run with a freshly packed checkout, select `0.3.0-rc.1` in **Candidate Web compatibility**. This verification covers the npm Web host. The packaged NEXT desktop app and the full historical host matrix were outside this run.
 
 ## Find All 0.1.21 · right-sidebar search
 
@@ -120,7 +134,7 @@ Remote services are acquired in a Cordis child dependency scope. Missing or with
 
 ## Text and original-Chat positioning
 
-Assistant Markdown is projected through the Host's public `MarkdownText` component with the Host's React 18 runtime and a bundled React DOM server renderer. Each source is rendered once into an inert, unmounted template, converted to independent UTF-16 text blocks, and released. Generated code does not bundle React or request images. The single checked-in client bundle is reproducible with `npm run build`; `npm run check:build` rejects a stale artifact.
+Assistant Markdown is projected through the Host's public `MarkdownText` component with the Host's React runtime and a matching React DOM server renderer. Each source is rendered once into an inert, unmounted template, converted to independent UTF-16 text blocks, and released. Generated code does not bundle React or request images. The single checked-in client bundle is reproducible with `npm run build`. `npm run check:build` rejects a stale artifact.
 
 Saved source identity is retained separately from renderer offsets. Navigation uses the selected session's `loadThrough`, validates the native semantic node and content part, opens only the corresponding native disclosures, and compares complete text-block sequences before making a Range. React replacement nodes are revalidated during settling. Capped process fades and the find bar are excluded from the readable area. If a boundary prevents scrolling clear of the bar, a temporary in-panel displacement preserves its saved manual position; cancellation and user movement end that displacement.
 

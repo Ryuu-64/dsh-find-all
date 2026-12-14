@@ -84,9 +84,13 @@ function semanticSubstring(block,text){
   return segments.length?{text,segments}:null;
 }
 export function createProjector(ui, react, document, projectUser) {
-  if(!ui.MarkdownText||!/^18\./u.test(react.version||''))throw Error('Host Markdown projection unavailable');
-  // Lazy initialization keeps legacy loaded-only mode usable with older hosts.
-  const {renderToStaticMarkup}=require('react-dom/server.browser');
+  if (!ui.MarkdownText) throw Error('Host Markdown projection unavailable');
+  // Load only the renderer paired with the Host. React 19's hook dispatcher
+  // is incompatible with React 18.
+  const renderer = /^18\./u.test(react.version) ? require('react-dom/server.browser')
+    : react.version === '19.3.1' ? require('react-dom-19/server.browser') : null;
+  if (!renderer) throw Error('Host Markdown projection unavailable');
+  const { renderToStaticMarkup } = renderer;
   function render(element) { const template=document.createElement('template');template.innerHTML=renderToStaticMarkup(element);return template.content; }
   // Resolve the image-alt class from this exact Host renderer rather than
   // assuming one bundler's CSS-module naming or indexing failure-label chrome.
@@ -220,6 +224,45 @@ function collectToolBlocks(root,kind,source){
 }
 
 function sameBlocks(expected,actual) {return expected.length===actual.length&&expected.every((b,i)=>b.text===actual[i].text);}
+// DSH 0.3 renders an unconfirmed file or folder mention verbatim. Map the
+// evaluator's label back to its original token only when the entire live
+// spelling agrees. All other text, including secret masks, must match exactly.
+function alignUserReferences(block, expected, raw) {
+  if (!expected?.references || expected.text === block.text || typeof raw !== 'string') return block;
+  const segments = [];
+  let live = 0, projected = 0, index = 0;
+  function copy(length) {
+    const end = live + length;
+    if (block.text.slice(live, end) !== expected.text.slice(projected, projected + length)) return false;
+    while (index < block.segments.length && block.segments[index].start < end) {
+      const part = block.segments[index];
+      const start = Math.max(live, part.start);
+      if (start < part.end) segments.push({
+        node: part.node, nodeStart: start - part.start,
+        start: projected + start - live, end: projected + Math.min(end, part.end) - live,
+      });
+      if (part.end > end) break;
+      index++;
+    }
+    projected += length;
+    live = end;
+    return true;
+  }
+  for (const ref of expected.references) {
+    if (!copy(ref.offset - projected)) return block;
+    const token = raw.slice(ref.start, ref.end);
+    if (!block.text.startsWith(token, live)) continue; // A confirmed chip.
+    const label = expected.text.slice(ref.offset, ref.offset + ref.length);
+    const labelAt = token.lastIndexOf(label);
+    if (labelAt < 0) return block;
+    const end = live + token.length;
+    live += labelAt;
+    if (!copy(label.length)) return block;
+    live = end;
+  }
+  if (!copy(expected.text.length - projected) || live !== block.text.length) return block;
+  return { text: expected.text, segments };
+}
 function minimumCandidates(candidates) {return candidates.filter(x=>!candidates.some(y=>x!==y&&x.contains(y)));}
 /** Resolve by durable node and content identity. Navigation validates the
  * requested block; a decoration elsewhere in the same reply cannot reject it. */
@@ -354,7 +397,8 @@ export function mapProjectedDocument(source, node, rows, targetBlockIndex) {
     if(node.data?.seq!==source.seq)return {reason:'source-changed'};
     if(source.messageId && node.data?.messageId && node.data.messageId!==source.messageId)return {reason:'source-changed'};
     if(Array.isArray(node.data?.content) && node.data.content.filter(part=>part?.type==='text').map(part=>part.text).join('')!==(source.storedRaw??source.raw))return {reason:'source-changed'};
-    const collectUser=(root)=>collectProjectedBlocks(root,undefined,undefined,{officialUserInline:source.userTextSemantics==='official-inline'});
+    const collectUser=(root)=>collectProjectedBlocks(root,undefined,undefined,{officialUserInline:source.userTextSemantics==='official-inline'})
+      .map((block, i) => alignUserReferences(block, source.blocks[i], source.raw));
     const candidates=minimumCandidates([...new Set(rows.flatMap(row=>[...row.querySelectorAll('div')]))].filter(el=>sameBlocks(source.blocks,collectUser(el))));
     if(candidates.length!==1)return {reason:'user-renderer-ambiguous'};
     return {blocks:collectUser(candidates[0]),root:candidates[0]};

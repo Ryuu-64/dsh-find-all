@@ -44,9 +44,11 @@ Copyright (c) 2026 Ryuu-64       ← 本 fork dsh-find-all 的修改部分
 
 ## React server text projection
 
-The client bundle includes the React DOM 18.3.1 server renderer. It uses the Host's existing React runtime to turn the Host's public text components into inert text projections. React DOM is distributed under the MIT License:
+The client bundle includes the React DOM 18.3.1 and 19.3.1 server renderers. It uses the Host's existing React runtime to turn the Host's public text components into inert text projections. React DOM is distributed under the MIT License:
 
 Copyright (c) Facebook, Inc. and its affiliates.
+Copyright (c) Meta Platforms, Inc. and affiliates.
+MurmurHash3 implementation included in React DOM 19.3.1, Copyright (c) 2011 Gary Court.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

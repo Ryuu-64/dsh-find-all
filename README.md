@@ -42,7 +42,7 @@ When the right sidebar is unavailable, open **Full-text conversation search** fr
 
 If the conversation is already open, press `⌘F / Ctrl+F`. Use `Enter` or `Shift+Enter` to move between matches and `Esc` to close the find bar.
 
-Full-text conversation search has no default shortcut. To set one, find **Full-text conversation search** in DSH’s **Keyboard shortcuts** settings.
+On Desktop and Web, press **Ctrl+Shift+,** on Windows or Linux, or **⌘+Shift+,** on macOS, to open full-text conversation search and focus the search field. You can change the binding for **Full-text conversation search** in DSH’s **Keyboard shortcuts** settings.
 
 ## Search options and limits
 

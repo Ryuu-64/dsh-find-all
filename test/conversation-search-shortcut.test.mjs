@@ -3,7 +3,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { installConversationSearch } from '../src/conversation-search.js';
 
-test('full-text search exposes an unbound shortcut that opens the search and is removed on unload', t => {
+test('full-text search uses the same default shortcut on desktop and web and unregisters on unload', t => {
   const { window } = new JSDOM();
   globalThis.window = window;
   globalThis.document = window.document;
@@ -33,7 +33,15 @@ test('full-text search exposes an unbound shortcut that opens the search and is 
   const search = installConversationSearch(ctx, {}, { Modal() {}, Input() {} }, { closeFind });
   const command = commands.get('dsh-find-all.search-conversations');
   assert.ok(command);
-  assert.deepEqual(command.defaults, {});
+  const binding = { code: 'Comma', modifiers: ['primary', 'shift'] };
+  assert.deepEqual(command.defaults, {
+    'desktop:macos': binding,
+    'desktop:windows': binding,
+    'desktop:linux': binding,
+    'web:macos': binding,
+    'web:windows': binding,
+    'web:linux': binding,
+  });
   assert.equal(search.isOpen(), false);
   assert.equal(command.resolve({ modal: 'another-dialog' }).status, 'pass');
 

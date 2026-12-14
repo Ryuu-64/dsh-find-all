@@ -557,11 +557,16 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({ name: 'sidebar.footer.action', id: 'dsh-find-all-search', locale: LOCALE, order: 10 }, SidebarEntry));
   ctx.inject(['shortcuts'], child => {
     if (typeof child.shortcuts?.register !== 'function') return;
+    // Linux Web admits this combination and DSH leaves it unassigned by default.
+    const binding = { code: 'Comma', modifiers: ['primary', 'shift'] };
     child.effect(() => child.shortcuts.register({
       id: 'dsh-find-all.search-conversations',
       label: () => t('title'),
       aliases: ['conversation search'],
-      defaults: {},
+      defaults: {
+        'desktop:macos': binding, 'desktop:windows': binding, 'desktop:linux': binding,
+        'web:macos': binding, 'web:windows': binding, 'web:linux': binding,
+      },
       regions: ['page', 'editable'],
       modals: [],
       resolve: ({ modal }) => {

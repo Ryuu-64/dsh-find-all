@@ -42,7 +42,7 @@ dsh plugin --profile web add @ryuu-64/dsh-find-all
 
 已经打开目标对话时，直接按 `⌘F / Ctrl+F`。用 `Enter` 和 `Shift+Enter` 切换匹配，按 `Esc` 关闭查找。
 
-「对话全文搜索」默认没有快捷键。想用快捷键时，可在 DSH 的「快捷键」设置里找到「对话全文搜索」并自行绑定。
+桌面版和网页版使用同一组键位。Windows 和 Linux 按 **Ctrl+Shift+,**，macOS 按 **⌘+Shift+,**，即可打开「对话全文搜索」并聚焦搜索框。可在 DSH 的「快捷键」设置里更改「对话全文搜索」的键位。
 
 ## 常用设置与限制
 

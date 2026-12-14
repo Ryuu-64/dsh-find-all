@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.24
+
+- Filter full-text search by workspace and archive status. Combine a specific workspace or Ungrouped with unarchived, archived-only, or all conversations, and use Titles only when needed.
+- Match the DSH workspace view’s archive menu, with its native menu styling, icons, and selected-state checkmarks.
+- Open full-text search with `⌘⇧,` on macOS or `Ctrl+Shift+,` on Windows and Linux.
+
 ## 0.1.23
 
 - Fix in-conversation Find shortcuts on non-Latin keyboard layouts by matching physical key positions. [#42](https://github.com/Ryuu-64/dsh-find-all/issues/42)

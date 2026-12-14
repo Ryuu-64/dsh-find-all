@@ -5,7 +5,8 @@ import { installClientLocale } from './locale.js';
 
 // Document-relative, like official session-log-export, for hosted subpaths.
 const ENDPOINT = "api/dsh-find-all/search";
-const DEFAULT_SCOPE = "ordinary-unarchived", ARCHIVED_SCOPE = "ordinary-including-archived";
+const UNARCHIVED = 'ordinary-unarchived', ALL_STATUSES = 'ordinary-including-archived', ARCHIVED = 'ordinary-archived';
+const ALL_WORKSPACES = 'all', UNGROUPED = 'ungrouped';
 const PAGE_MATCH_TARGET = 20;
 const EMPTY = { items: [], cursor: null, scanned: 0, total: 0, failed: 0, skipped: 0, complete: false };
 const LOCALE = 'dsh-find-all.conversations';
@@ -14,9 +15,12 @@ const zh = {
   dockTitle: '搜索', dockDescription: '搜索所有工作区的对话', unarchive: '取消归档',
   jump: '定位到命中消息', jumping: '正在定位…', jumpFailed: '无法定位到这处命中。请重试或刷新搜索。',
   dockHelp: '点击标题打开对话，点击摘要定位到命中消息。',
-  scope: '搜索范围：所有工作区',
-  scopeDetails: '搜索当前连接服务中、所有工作区的普通非空对话。使用「包含归档」调整范围。搜索不包含子代理对话。',
-  includeArchived: '包含归档', archived: '已归档', restore: '取消归档并打开', restoring: '正在取消归档…',
+  workspace: '工作区', allWorkspaces: '所有工作区', ungrouped: '未分组', defaultWorkspace: '默认工作区',
+  untitledWorkspace: '未命名工作区', missingWorkspace: '工作区不可用',
+  archiveFilter: '筛选会话', hideArchived: '隐藏已归档', showArchived: '全部对话（显示已归档）', onlyArchived: '仅显示已归档',
+  unarchived: '未归档', allStatuses: '全部状态', archived: '已归档',
+  scopeDetails: '在当前连接的服务中按工作区和归档状态搜索普通非空会话。搜索不包含子代理会话。',
+  restore: '取消归档并打开', restoring: '正在取消归档…', unarchivedResult: '已取消归档。',
   restoreUnavailable: '当前宿主不支持取消归档。', restoreUnconfirmed: '未能确认取消归档，尚未打开；请稍后重试。',
   restoredOpenFailed: '已取消归档，但未能打开对话。可返回结果重试。', restoredFindFailed: '已取消归档，但未能接入聊天正文查找。可返回结果重试。', archivedNow: '该对话已归档；请使用“取消归档并打开”。',
   help: '搜索说明', shown: '{n}个对话', page: '已显示{n}个对话 · 还有未搜索的对话',
@@ -42,9 +46,12 @@ const en = {
   dockTitle: 'Search', dockDescription: 'Search conversations across all workspaces', unarchive: 'Unarchive',
   jump: 'Go to matching message', jumping: 'Locating match…', jumpFailed: 'Could not locate this match. Try again or refresh the search.',
   dockHelp: 'Select a title to open its conversation, or an excerpt to go to the matching message.',
-  scope: 'Search scope: All workspaces',
-  scopeDetails: 'Searches ordinary, nonempty conversations across all workspaces on the connected server. Use Include archived to change the scope. Subagent conversations are excluded.',
-  includeArchived: 'Include archived', archived: 'Archived', restore: 'Unarchive and open', restoring: 'Unarchiving…',
+  workspace: 'Workspace', allWorkspaces: 'All workspaces', ungrouped: 'Ungrouped', defaultWorkspace: 'Default workspace',
+  untitledWorkspace: 'Untitled workspace', missingWorkspace: 'Workspace unavailable',
+  archiveFilter: 'Filter sessions', hideArchived: 'Hide archived', showArchived: 'All conversations (show archived)', onlyArchived: 'Archived only',
+  unarchived: 'Unarchived', allStatuses: 'All statuses', archived: 'Archived',
+  scopeDetails: 'Searches ordinary, nonempty conversations on the connected server by workspace and archive status. Subagent conversations are excluded.',
+  restore: 'Unarchive and open', restoring: 'Unarchiving…', unarchivedResult: 'Conversation unarchived.',
   restoreUnavailable: 'This Host does not support unarchiving.', restoreUnconfirmed: 'Unarchiving could not be confirmed, so the conversation was not opened. Try again shortly.',
   restoredOpenFailed: 'Unarchived, but the conversation could not be opened. Return to the results to retry.', restoredFindFailed: 'Unarchived, but chat text could not be reached for find. Return to the results to retry.', archivedNow: 'This conversation is archived. Use Unarchive and open.',
   help: 'Search help', shown: '{n} conversations', page: '{n} conversations shown · More conversations remain unsearched',
@@ -66,22 +73,30 @@ const en = {
   interrupted: 'Find handoff stopped. You can reopen the search results.', back: 'Back to search results',
 };
 
-function catalog(sessions, workspaces, includeArchived = false) {
+function catalog(sessions, workspaces, scope, workspace) {
   const list = sessions?.list?.getSnapshot?.();
   const spaces = workspaces?.list?.getSnapshot?.();
   if (!list || !spaces || !Array.isArray(list.ids) || !list.byId || !Array.isArray(spaces.items) || !Array.isArray(spaces.archivedSessionIds)) return { status: 'unsupported', rows: [] };
   if (spaces.state === 'error') return { status: 'failedList', rows: [] };
   if (list.phase !== 'ready' || spaces.phase !== 'ready' || spaces.state === 'loading') return { status: 'loading', rows: [] };
   const archived = new Set(spaces.archivedSessionIds);
-  const names = new Map();
-  for (const space of spaces.items) for (const id of space.sessionIds || []) if (!names.has(id)) names.set(id, typeof space.title === 'string' ? space.title : '');
+  const membership = new Map();
+  const workspaceOptions = [];
+  for (const space of spaces.items) {
+    const option = { id: `workspace:${space.workspaceId}`, title: typeof space.title === 'string' ? space.title : '' };
+    workspaceOptions.push(option);
+    for (const id of space.sessionIds || []) if (!membership.has(id)) membership.set(id, option);
+  }
   const rows = [];
   for (const id of list.ids) {
     const row = list.byId[id];
-    if (!row || row.id !== id || row.origin === 'subagent' || row.blank || (!includeArchived && archived.has(id))) continue;
-    rows.push({ id, archived: archived.has(id), title: typeof row.title === 'string' ? row.title.trim() : '', updatedAt: Number.isFinite(row.updatedAt) ? row.updatedAt : 0, workspace: names.get(id) || '', selected: row.retainedBy?.mainView > 0 });
+    const isArchived = archived.has(id), group = membership.get(id);
+    if (!row || row.id !== id || row.origin === 'subagent' || row.blank ||
+        (scope !== ALL_STATUSES && isArchived !== (scope === ARCHIVED)) ||
+        (workspace !== ALL_WORKSPACES && workspace !== (group?.id ?? UNGROUPED))) continue;
+    rows.push({ id, archived: isArchived, title: typeof row.title === 'string' ? row.title.trim() : '', updatedAt: Number.isFinite(row.updatedAt) ? row.updatedAt : 0, workspace: group?.title || '', selected: row.retainedBy?.mainView > 0 });
   }
-  return { status: 'ready', rows };
+  return { status: 'ready', rows, workspaces: workspaceOptions };
 }
 
 function merge(rows, content) {
@@ -135,10 +150,9 @@ function searchValue(value, requestId, query, scope) {
 export function installConversationSearch(ctx, react, ui, bridge) {
   const h = react.createElement;
   let services = null, mounted = true, epoch = 0, request = null, timer = 0;
-  let scanId = null, mode = 'title-body', includeArchived = false;
+  let scanId = null, mode = 'title-body', archiveScope = UNARCHIVED, workspace = ALL_WORKSPACES;
   let titleOnlyDefault = false, includeArchivedDefault = false;
   let restoreOperation = null, restoreFeedback = null;
-  const scope = () => includeArchived ? ARCHIVED_SCOPE : DEFAULT_SCOPE;
   const invalidateRestoreNavigation = () => { if (restoreOperation) restoreOperation.navigate = false; restoreFeedback = null; };
   let open = false, modalOpen = false, query = '', body = 'idle', content = EMPTY, scroll = 0, notice = '', focusOrigin = null;
   let dockJump = null, dockFeedback = null;
@@ -147,6 +161,7 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   let revision = 0;
   const publish = () => { revision++; for (const listener of listeners) listener(); };
   const t = installClientLocale(ctx, LOCALE, { zh, en }, publish);
+  const workspaceLabel = title => title === 'default-workspace' ? t('defaultWorkspace') : title || t('untitledWorkspace');
   const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
   const getRevision = () => revision;
   const getDock = installSearchDock(ctx, react, ui, t, {
@@ -164,8 +179,8 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   const readDefaults = installConversationSearchSettings(ctx, react, ui);
   const canShowDock = () => !!ui.Input && getDock()?.canShow();
   let hasOverlay = false;
-  const currentCatalog = () => {
-    try { return services ? catalog(ctx.sessions, services.workspaces, includeArchived) : { status: 'unsupported', rows: [] }; }
+  const currentCatalog = (scope = archiveScope) => {
+    try { return services ? catalog(ctx.sessions, services.workspaces, scope, workspace) : { status: 'unsupported', rows: [] }; }
     catch (_) { return { status: 'failedList', rows: [] }; }
   };
   const cancelRequest = () => {
@@ -210,10 +225,10 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   }
   async function scanBatch(next) {
     if (!mounted || !open || request || currentCatalog().status !== 'ready') return;
-    const q = query.trim(), searchMode = mode, searchScope = scope(), owner = services, generation = epoch;
+    const q = query.trim(), searchMode = mode, searchScope = archiveScope, owner = services, generation = epoch;
     if (next && (!scanId || !content.cursor)) return;
     const controller = new AbortController(); request = controller;
-    const alive = () => mounted && open && services === owner && epoch === generation && request === controller && query.trim() === q && mode === searchMode && scope() === searchScope && !controller.signal.aborted;
+    const alive = () => mounted && open && services === owner && epoch === generation && request === controller && query.trim() === q && mode === searchMode && archiveScope === searchScope && !controller.signal.aborted;
     const target = content.items.length + PAGE_MATCH_TARGET;
     body = 'pending'; publish();
     if (!alive()) return;
@@ -254,17 +269,17 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   }
   function activateSearch(seed) {
     const defaults = readDefaults();
-    const previousMode = mode, previouslyIncludedArchived = includeArchived;
+    const previousMode = mode, previousScope = archiveScope;
     if (defaults) {
       const nextTitleOnly = defaults.defaultTitleOnly === true;
       const nextIncludeArchived = defaults.defaultIncludeArchived === true;
       // Keep temporary choices until their corresponding profile defaults change.
       if (titleOnlyDefault !== nextTitleOnly) mode = nextTitleOnly ? 'title' : 'title-body';
-      if (includeArchivedDefault !== nextIncludeArchived) includeArchived = nextIncludeArchived;
+      if (includeArchivedDefault !== nextIncludeArchived) archiveScope = nextIncludeArchived ? ALL_STATUSES : UNARCHIVED;
       titleOnlyDefault = nextTitleOnly;
       includeArchivedDefault = nextIncludeArchived;
     }
-    if (mode !== previousMode || includeArchived !== previouslyIncludedArchived || (typeof seed === 'string' && seed !== query)) {
+    if (mode !== previousMode || archiveScope !== previousScope || (typeof seed === 'string' && seed !== query)) {
       if (typeof seed === 'string') query = seed;
       scroll = 0; content = EMPTY; body = 'idle';
     }
@@ -347,7 +362,7 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   }
   function launch(row, restored = false) {
     invalidateRestoreNavigation();
-    const available = currentCatalog();
+    const available = currentCatalog(restored ? ALL_STATUSES : archiveScope);
     if (!services || available.status !== 'ready' || !available.rows.some(item => item.id === row.id)) { notice = 'missing'; publish(); return; }
     if (available.rows.find(item => item.id === row.id).archived) { notice = 'archivedNow'; publish(); return; }
     const owner = services, q = query.trim();
@@ -371,7 +386,7 @@ export function installConversationSearch(ctx, react, ui, bridge) {
       handoffTimer = 0;
       if (!mounted || handoff !== task || services !== owner) return;
       if (!stillSelected()) { cancelHandoff(task.restored ? 'restoredOpenFailed' : 'interrupted'); return; }
-      const current = currentCatalog();
+      const current = currentCatalog(task.restored ? ALL_STATUSES : archiveScope);
       if (current.status !== 'ready' || !current.rows.some(item => item.id === task.id && !item.archived)) { cancelHandoff(task.restored ? 'restoredOpenFailed' : 'missing'); return; }
       if (bridge.openFind(task.id, task.query)) { cancelHandoff(); return; }
       if (Date.now() - task.started > 10000) { cancelHandoff(task.restored ? 'restoredFindFailed' : 'chatNeeded'); return; }
@@ -383,10 +398,10 @@ export function installConversationSearch(ctx, react, ui, bridge) {
   async function restoreAndOpen(row, docked = false) {
     if (restoreOperation) return;
     cancelHandoff();
-    const owner = services, available = currentCatalog();
+    const owner = services, available = currentCatalog(ALL_STATUSES);
     const latest = available.rows.find(item => item.id === row.id);
     if (!owner || available.status !== 'ready' || !latest) { notice = 'missing'; publish(); return; }
-    if (!latest.archived) { launch(latest); return; }
+    if (!latest.archived) { if (!docked) launch(latest, true); return; }
     if (typeof owner.uiWorkspace.unarchiveSession !== 'function') { restoreFeedback = { id: row.id, key: 'restoreUnavailable' }; publish(); return; }
     const operation = { id: row.id, owner, navigate: true };
     restoreOperation = operation; restoreFeedback = null; notice = ''; publish();
@@ -395,11 +410,12 @@ export function installConversationSearch(ctx, react, ui, bridge) {
       // The RPC cannot be aborted. A superseded successful reply also need not
       // install its archive state, so only the latest ready snapshot permits open.
       if (!mounted || services !== owner || !operation.navigate || !open) return;
-      const fresh = currentCatalog(), current = fresh.rows.find(item => item.id === row.id);
+      const fresh = currentCatalog(ALL_STATUSES), current = fresh.rows.find(item => item.id === row.id);
       if (fresh.status !== 'ready' || !current || current.archived) {
         restoreFeedback = { id: row.id, key: 'restoreUnconfirmed' }; publish(); return;
       }
       if (!docked) launch(current, true);
+      else notice = 'unarchivedResult';
     } catch (_) {
       if (mounted && services === owner && operation.navigate && open) {
         restoreFeedback = { id: row.id, key: 'restoreUnconfirmed' }; publish();
@@ -408,6 +424,29 @@ export function installConversationSearch(ctx, react, ui, bridge) {
       if (restoreOperation === operation) { restoreOperation = null; if (mounted && services === owner) publish(); }
     }
   }
+  function FilterSelect({ label, value, items, onSelect }) {
+    const [expanded, setExpanded] = react.useState(false);
+    const className = 'dsh-find-all-conversations-filter';
+    const selected = items.find(item => item.id === value);
+    if (!ui.Menu) return h('select', {
+      className: className + ' dsh-find-all-conversations-filter-native',
+      'aria-label': label, value, onChange: event => onSelect(event.target.value),
+    }, items.map(item => h('option', { key: item.id, value: item.id, disabled: item.disabled }, item.label)));
+    const Chevron = ui.IconChevronDownOutlineRegular;
+    const text = selected?.shortLabel ?? selected?.label ?? label;
+    return h(ui.Menu, {
+      className, dense: true, portal: true, autoFocus: true,
+      open: expanded, onClose: () => setExpanded(false), selectedId: value,
+      items: [{ type: 'label', id: 'heading', text: label }, ...items],
+      onSelect: id => { setExpanded(false); if (id !== value) onSelect(id); },
+      anchor: h(ui.Button, {
+        type: 'button', size: 'sm', variant: 'ghost', className: 'dsh-find-all-conversations-filter-button',
+        'aria-label': `${label} · ${text}`, 'aria-expanded': expanded, 'aria-haspopup': 'menu',
+        title: text, onClick: () => setExpanded(open => !open),
+      }, h('span', { className: 'dsh-find-all-conversations-filter-text' }, text),
+      Chevron ? h(Chevron, { size: 12, 'aria-hidden': true }) : h('span', { 'aria-hidden': true }, '▾')),
+    });
+  }
   function Panel({ docked = false }) {
     react.useSyncExternalStore(subscribe, getRevision);
     const details = react.useRef(null), list = react.useRef(null);
@@ -415,7 +454,7 @@ export function installConversationSearch(ctx, react, ui, bridge) {
     const helpId = react.useId();
     react.useLayoutEffect(() => {
       if (list.current) list.current.scrollTop = scroll;
-    }, [query, mode, includeArchived]);
+    }, [query, mode, archiveScope, workspace]);
     react.useLayoutEffect(() => {
       if (docked) return;
       const dialog = details.current?.closest('[role="dialog"]');
@@ -469,8 +508,19 @@ export function installConversationSearch(ctx, react, ui, bridge) {
       const dialog = details.current?.closest('[role="dialog"]');
       if (dialog && Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"],[role="menu"]')).pop() === dialog) dismiss();
     };
-    const setTitleOnly = checked => { invalidateRestoreNavigation(); mode = checked ? 'title' : 'title-body'; scroll = 0; notice = ''; cancelHandoff(); schedule(); };
-    const setIncludeArchived = checked => { invalidateRestoreNavigation(); includeArchived = checked; scroll = 0; notice = ''; cancelHandoff(); schedule(); };
+    const workspaceChoices = [
+      { id: ALL_WORKSPACES, label: t('allWorkspaces') },
+      ...(data.workspaces || []).map(space => ({ id: space.id, label: workspaceLabel(space.title),
+        icon: ui.IconFolderCloseRegular ? h(ui.IconFolderCloseRegular, { size: 16 }) : undefined })),
+      { id: UNGROUPED, label: t('ungrouped') },
+    ];
+    if (!workspaceChoices.some(item => item.id === workspace)) workspaceChoices.push({ id: workspace, label: t('missingWorkspace'), disabled: true });
+    const archiveChoices = [
+      { id: UNARCHIVED, label: t('hideArchived'), shortLabel: t('unarchived'), Icon: ui.IconArchiveOffOutlineRegular },
+      { id: ALL_STATUSES, label: t('showArchived'), shortLabel: t('allStatuses'), Icon: ui.IconQueueOutlineRegular },
+      { id: ARCHIVED, label: t('onlyArchived'), shortLabel: t('archived'), Icon: ui.IconArchiveCheckOutlineRegular },
+    ].map(({ Icon, ...item }) => ({ ...item, icon: Icon ? h(Icon, { size: 16 }) : undefined }));
+    const refreshFilters = () => { invalidateRestoreNavigation(); scroll = 0; notice = ''; cancelHandoff(); schedule(); };
     const checkbox = (checked, onChange, label) => ui.Checkbox ? h(ui.Checkbox, { checked, onChange, label, className: 'dsh-find-all-conversations-title-only' }) : h('label', { className: 'dsh-find-all-conversations-title-only dsh-find-all-conversations-title-only-fallback' }, h('input', { type: 'checkbox', checked, onChange: event => onChange(event.target.checked) }), ' ', label);
     const actions = retryable || pending || content.cursor ? h('div', { className: 'dsh-find-all-conversations-actions' },
       retryable ? h(ui.Button, { type: 'button', size: 'sm', variant: 'ghost', onClick: () => {
@@ -499,22 +549,26 @@ export function installConversationSearch(ctx, react, ui, bridge) {
           !docked && h(ui.Button, { type: 'button', size: 'sm', variant: 'ghost', 'aria-label': t('close'), title: t('close'), onClick: requestClose, className: 'dsh-find-all-conversations-close' },
             ui.IconCloseOutlineRegular ? h(ui.IconCloseOutlineRegular, { size: 14 }) : '×')),
         h('div', { className: 'dsh-find-all-conversations-toolbar' },
-          !docked && h('span', { className: 'dsh-find-all-conversations-scope' }, t('scope')),
-          h('div', { className: 'dsh-find-all-conversations-options' }, checkbox(mode === 'title', setTitleOnly, t('titleOnly')), checkbox(includeArchived, setIncludeArchived, t('includeArchived')))),
+          h(FilterSelect, { label: t('workspace'), value: workspace, items: workspaceChoices,
+            onSelect: id => { workspace = id; refreshFilters(); } }),
+          h(FilterSelect, { label: t('archiveFilter'), value: archiveScope, items: archiveChoices,
+            onSelect: id => { archiveScope = id; refreshFilters(); } }),
+          checkbox(mode === 'title', checked => { mode = checked ? 'title' : 'title-body'; refreshFilters(); }, t('titleOnly'))),
         h('div', { ref: list, onScroll: event => { scroll = event.currentTarget.scrollTop; }, onKeyDown: moveBetweenResults, className: 'dsh-find-all-conversations-list' },
           !results.items.length && emptyStatus ? h('div', { className: 'dsh-find-all-conversations-empty' }, emptyStatus) : null,
           ...results.items.map(row => {
             const title = row.titleMatch ? highlightedText(h, row.title, literalRanges(row.title, query)) : row.title || t('untitled');
             const titleNode = h('span', { className: 'dsh-find-all-conversations-title', title: row.title || t('untitled') }, title);
+            const workspaceName = row.workspace && workspaceLabel(row.workspace);
             const meta = h('span', { className: 'dsh-find-all-conversations-meta' },
-              row.workspace ? h('span', { className: 'dsh-find-all-conversations-info', title: row.workspace }, row.workspace) : null,
+              workspaceName ? h('span', { className: 'dsh-find-all-conversations-info', title: workspaceName }, workspaceName) : null,
               row.snippet ? h('span', { className: 'dsh-find-all-conversations-snippet', title: row.snippet }, highlightedText(h, row.snippet, row.ranges)) : null);
             const feedback = restoreFeedback?.id === row.id ? restoreFeedback : dockFeedback?.id === row.id ? dockFeedback : null;
             const error = feedback ? h('span', { role: 'status', className: 'dsh-find-all-conversations-row-error' }, t(feedback.key)) : null;
             if (docked && !row.archived) return h('div', { key: row.id, className: 'dsh-find-all-conversations-row dsh-find-all-dock-result', 'data-selected': row.selected || undefined },
               h('button', { type: 'button', 'data-search-action': 'title', 'data-search-session': row.id, 'aria-current': row.selected || undefined,
                 onClick: event => openDockResult(row, false, event) }, titleNode),
-              row.workspace ? h('span', { className: 'dsh-find-all-conversations-info', title: row.workspace }, row.workspace) : null,
+              workspaceName ? h('span', { className: 'dsh-find-all-conversations-info', title: workspaceName }, workspaceName) : null,
               row.snippet ? (row.message ? h('button', { type: 'button', 'data-search-action': 'summary', 'data-search-session': row.id,
                 className: 'dsh-find-all-conversations-snippet', title: t('jump'), onClick: event => openDockResult(row, true, event) }, highlightedText(h, row.snippet, row.ranges)) :
                 h('span', { className: 'dsh-find-all-conversations-snippet' }, highlightedText(h, row.snippet, row.ranges))) : null,

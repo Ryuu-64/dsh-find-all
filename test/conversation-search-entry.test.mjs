@@ -5,7 +5,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installConversationSearch } from '../src/conversation-search.js';
 
-function setup(t, { rightSidebar = true, overlay = true } = {}) {
+function setup(t, { rightSidebar = true, overlay = true, catalog } = {}) {
   const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
   const { document } = window;
   globalThis.window = window;
@@ -37,6 +37,7 @@ function setup(t, { rightSidebar = true, overlay = true } = {}) {
   };
   const ctx = {
     effect,
+    sessions: catalog?.sessions,
     inject(keys, attach) {
       if (rightSidebar && keys.includes('sidebarRight')) attach({
         sidebarRight, sidebarRightTabs: { register() {} }, slots, effect,
@@ -44,6 +45,12 @@ function setup(t, { rightSidebar = true, overlay = true } = {}) {
       if (keys.includes('configForms')) attach({
         configForms: { get: () => config, whileServed() {} },
         locale: { register() {} },
+        effect,
+      });
+      if (catalog && keys.includes('uiWorkspace')) attach({
+        uiWorkspace: { openSession() {} },
+        workspaces: catalog.workspaces,
+        layout: { panelInfo: { getSnapshot: () => ({ activePanelId: null }), subscribe: () => () => {} } },
         effect,
       });
     },
@@ -129,5 +136,51 @@ test('the fallback launcher ignores the old visibility setting and applies saved
   await act(() => fixture.document.querySelector('main > button').click());
   const dialog = fixture.document.querySelector('[role="dialog"]');
   assert.ok(dialog);
-  assert.deepEqual([...dialog.querySelectorAll('input[type="checkbox"]')].map(input => input.checked), [true, true]);
+  assert.equal(dialog.querySelector('input[type="checkbox"]').checked, true);
+  assert.deepEqual([...dialog.querySelectorAll('select')].map(field => field.value), ['all', 'ordinary-including-archived']);
+});
+
+test('workspace and archive filters intersect before requesting a scan', async t => {
+  const ids = ['a-open', 'a-archive', 'b-archive', 'ungrouped-archive'];
+  const store = data => ({ getSnapshot: () => ({ ...data, phase: 'ready' }), subscribe: () => () => {} });
+  const fixture = setup(t, { rightSidebar: false, catalog: {
+    sessions: { list: store({ ids, byId: Object.fromEntries(ids.map(id => [id, { id, title: id }])) }) },
+    workspaces: { list: store({
+      items: [
+        { workspaceId: 'a', title: 'default-workspace', sessionIds: ids.slice(0, 2) },
+        { workspaceId: 'b', title: 'Project B', sessionIds: [ids[2]] },
+      ],
+      archivedSessionIds: ids.slice(1),
+    }) },
+  } });
+  const starts = [];
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    const input = JSON.parse(body);
+    if (input.action === 'cancel') return Response.json({ cancelled: true });
+    starts.push(input);
+    const n = input.sessionIds.length;
+    return Response.json({ version: 1, requestId: input.requestId, scope: input.scope,
+      cursor: null, items: [], scanned: n, total: n, failed: 0, skipped: 0, complete: true });
+  });
+  await fixture.render();
+  await act(() => fixture.search.open('needle'));
+  assert.match(fixture.document.querySelector('option[value="workspace:a"]').textContent, /^(Default workspace|默认工作区)$/u);
+  const select = (index, value) => {
+    const field = fixture.document.querySelectorAll('select')[index];
+    field.value = value;
+    field.dispatchEvent(new fixture.document.defaultView.Event('change', { bubbles: true }));
+  };
+  await act(async () => {
+    select(0, 'workspace:a');
+    select(1, 'ordinary-archived');
+    await new Promise(resolve => setTimeout(resolve, 300));
+  });
+  assert.equal(starts.length, 1);
+  assert.deepEqual(starts[0].sessionIds, ['a-archive']);
+  assert.equal(starts[0].scope, 'ordinary-archived');
+  await act(async () => {
+    select(0, 'ungrouped');
+    await new Promise(resolve => setTimeout(resolve, 300));
+  });
+  assert.deepEqual(starts[1].sessionIds, ['ungrouped-archive']);
 });

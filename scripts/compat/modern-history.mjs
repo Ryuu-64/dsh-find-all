@@ -53,8 +53,11 @@ async function openConversationSearch(page, bar, panel) {
 }
 
 async function searchResponse(page, dialog, query, mode, action) {
-  const scope = await dialog.getByRole('checkbox', {name:'Include archived',exact:true}).isChecked()
-    ? 'ordinary-including-archived' : 'ordinary-unarchived';
+  const status = dialog.getByRole('combobox', {name:'Filter sessions',exact:true});
+  const scope = await status.count() ? await status.inputValue()
+    : await dialog.getByRole('button', {name:'Filter sessions · All statuses',exact:true}).count() ? 'ordinary-including-archived'
+    : await dialog.getByRole('button', {name:'Filter sessions · Archived',exact:true}).count() ? 'ordinary-archived'
+    : 'ordinary-unarchived';
   const pending = page.waitForRequest(request => {
     if (!request.url().endsWith('/api/dsh-find-all/search') || request.method() !== 'POST') return false;
     try { const body = request.postDataJSON(); return body.action === 'start' && body.query === query.trim() && body.mode === mode && body.scope === scope; }
@@ -301,9 +304,14 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   await rowB.getByRole('button', {name:'Archive session', exact:true}).click();
   await search('FIND_ALL_B_REPLY_001');
   assert.equal(await rows.count(), 0, 'archive excluded by default');
-  const includeArchived = panel.getByRole('checkbox', {name:'Include archived', exact:true});
-  assert.equal(await includeArchived.isChecked(), false);
-  await includeArchived.click();
+  const archiveSelect = panel.getByRole('combobox', {name:'Filter sessions', exact:true});
+  if (await archiveSelect.count()) {
+    assert.equal(await archiveSelect.inputValue(), 'ordinary-unarchived');
+    await archiveSelect.selectOption('ordinary-including-archived');
+  } else {
+    await panel.getByRole('button', {name:'Filter sessions · Unarchived', exact:true}).click();
+    await page.getByRole('menuitem', {name:'All conversations (show archived)', exact:true}).click();
+  }
   // Clear/requery binds this assertion to a new request in the expanded scope.
   await search('FIND_ALL_B_REPLY_001');
   assert.equal(await rows.count(), 1, 'include archived returns synthetic B');

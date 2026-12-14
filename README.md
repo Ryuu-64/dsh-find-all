@@ -46,7 +46,7 @@ On Desktop and Web, press **Ctrl+Shift+,** on Windows or Linux, or **⌘+Shift+,
 
 ## Search options and limits
 
-- **Across workspaces**, select **Titles only** or **Include archived** to change what you search. Select **Load more results** if the search has more conversations to scan. Use **Unarchive** on an archived result to restore it. Press `Enter` in the search field to rerun the search after conversations change.
+- **Across workspaces**, choose a workspace or **Ungrouped** and combine it with an archive status. Use **Titles only** to search conversation titles. Select **Load more results** if the search has more conversations to scan. Use **Unarchive** on an archived result to restore it. Press `Enter` in the search field to rerun the search after conversations change.
 - **In the current conversation**, the default search includes user messages and assistant replies. Open `⋯` to choose **Whole conversation** or **Loaded content**, or add content types such as reasoning and tool calls. Use **Loaded content** when whole-conversation search is unavailable.
 - To **save search defaults**, open Find All under **Plugins** in the sidebar and select **Configure** on its component row. Set **Search titles only by default** and **Include archived conversations by default** for the current profile. Your choices apply the next time you open full-text search.
 

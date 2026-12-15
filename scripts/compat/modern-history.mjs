@@ -276,8 +276,8 @@ export async function exerciseModernHistory(page, capture, { hostAutoPaging = fa
   if (crossWorkspaceSurface) {
     const query = 'REPLY_001';
     const result = await search(query);
-    // The 0.2.0 dialog hands the query to Find. Later hosts have a
-    // docked result button that jumps straight to the saved message.
+    // The dialog hands the query to Find. The docked result button
+    // jumps straight to the saved message.
     const docked = await dock.isVisible();
     assert.equal(docked ? 'dock' : 'dialog', crossWorkspaceSurface, 'expected search surface for this host');
     assert.deepEqual(result.items.map(item => item.sessionId).sort(), ['find-all-synthetic-a', 'find-all-synthetic-b']);

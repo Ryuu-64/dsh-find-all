@@ -1,4 +1,17 @@
-> Find All `0.1.25` adds Harness `0.3.0-rc.2` and `0.3.0-rc.1` (DSH NEXT `2.0.27-next`). DSH `0.2.2-rc.5` is supported from Find All `0.1.20`. DSH `0.2.2-rc.3` is supported from `0.1.16`. Earlier targets remain in the [package manifest](../package.json). The [0.1.15 / DSH 0.2.1-rc.3 review](rc3-compatibility.md) records separate historical evidence.
+> Find All `0.1.26` adds Harness `0.2.2-rc.1` and keeps every previous target in the [package manifest](../package.json). Find All `0.1.25` added Harness `0.3.0-rc.2` and `0.3.0-rc.1` (DSH NEXT `2.0.27-next`). DSH `0.2.2-rc.5` is supported from Find All `0.1.20`. DSH `0.2.2-rc.3` is supported from `0.1.16`. The [0.1.15 / DSH 0.2.1-rc.3 review](rc3-compatibility.md) records separate historical evidence.
+
+## DSH 0.2.1-rc.2 and 0.2.2-rc.1
+
+The four DSH peers admit both exact versions. Each host provides `sessionQuery.listSessions`, `observeSession` and `readTitleSnapshot` for conversation search. Ctrl+F uses `session.follow` and `session.page` to search beyond the rendered window and `loadThrough` to bring an older hit into Chat.
+
+| Web host | Open a cross-workspace hit |
+| --- | --- |
+| `0.2.1-rc.2` | Choose a conversation in the dialog and press Enter in Find. The sidebar lacks `hide(tabId)`, so the dialog carries over the query. For repeated text you may have to navigate to the intended occurrence. |
+| `0.2.2-rc.1` | Select an excerpt in the right sidebar to jump to the saved match. Selecting a title opens the conversation. |
+
+To repeat the two-host check, choose `0.2.1-rc.2+0.2.2-rc.1` in **Candidate Web compatibility**. The workflow packs once and uses a fresh Web profile per host. For local runs, `FIND_ALL_WEB_RUNTIME` can point to an existing npm host with a lockfile. The runner still checks installed versions, calls the host compatibility evaluator on the installed plugin and checks that no profile exemption file exists.
+
+The browser test filters two workspaces to one and back, then verifies the selected range and owning session after scrolling settles. In each 80-turn conversation the fixture supplies 80 user messages and 80 replies. The test compares loaded and whole-history counts, navigates to the earliest offscreen user message and reply, and checks query replacement, session switching, archive filtering, file labels and masked synthetic text. It uses no account or model calls. This check covers Web only.
 
 ## DSH 0.3.0-rc.2 and 0.3.0-rc.1
 

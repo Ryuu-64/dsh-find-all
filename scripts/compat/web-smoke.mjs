@@ -28,16 +28,29 @@ const artifactSha256 = hash();
 const run = process.env.FIND_ALL_REUSE_RUN ? path.resolve(process.env.FIND_ALL_REUSE_RUN) : fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || '/tmp', 'find-all-web-'));
 console.log('Isolated acceptance directory:', run);
 const discovery = path.join(run, 'discovery');
-const runtime = path.join(run, 'runtime');
+// Share an existing npm host without sharing profile state. Never let a
+// missing lockfile trigger installation into the supplied host directory.
+const existingRuntime = process.env.FIND_ALL_WEB_RUNTIME;
+const runtime = existingRuntime ? path.resolve(existingRuntime) : path.join(run, 'runtime');
+if (existingRuntime) {
+  assert.ok(fs.existsSync(path.join(runtime, 'package-lock.json')), 'expected a preinstalled npm host');
+}
 const home = process.env.FIND_ALL_REUSE_RUN ? fs.mkdtempSync(path.join(run, 'home-')) : path.join(run, 'home');
 const workspace = path.join(home, 'workspace');
 const full = process.env.FIND_ALL_FULL_ACCEPTANCE === '1';
 const dsh03 = ['0.3.0-rc.1', '0.3.0-rc.2'].includes(version);
-const rc2 = version === '0.2.0-rc.2';
-const crossWorkspaceSurface = rc2 ? 'dialog' : (version === '0.2.2-rc.5' || dsh03) ? 'dock' : null;
-const hostAutoPaging = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || dsh03;
+const is020rc2 = version === '0.2.0-rc.2';
+// The earlier sidebar service lacks hide(tabId), so these hosts use
+// the dialog and carry the selected query into the conversation.
+const crossWorkspaceSurface = {
+  '0.2.0-rc.2': 'dialog',
+  '0.2.1-rc.2': 'dialog',
+  '0.2.2-rc.1': 'dock',
+  '0.2.2-rc.5': 'dock',
+}[version] ?? (dsh03 ? 'dock' : null);
+const hostAutoPaging = ['0.2.2-rc.1', '0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || dsh03;
 const modernProjection = version.startsWith('0.2.1-') || hostAutoPaging;
-const pagedHistory = modernProjection || rc2;
+const pagedHistory = modernProjection || is020rc2;
 const queryPath = path.join(run, 'content-index.sqlite');
 for (const dir of [discovery, runtime, home]) fs.mkdirSync(dir, { recursive: true });
 const manifest = { name: 'find-all-synthetic-acceptance', private: true, type: 'module', dependencies: { '@deepseek-ai/dsh': version } };
@@ -71,7 +84,7 @@ function npmInstall(dir, filename) {
 // Resolve the target's official dependency graph from metadata, without first
 // installing a drifting caret graph or relaxing its peers. Exact non-DSH peer
 // pins (e.g. Cordis Loader) are preserved as declared by the target packages.
-const reuseRuntime = !!process.env.FIND_ALL_REUSE_RUN && fs.existsSync(path.join(runtime, 'package-lock.json'));
+const reuseRuntime = !!existingRuntime || (!!process.env.FIND_ALL_REUSE_RUN && fs.existsSync(path.join(runtime, 'package-lock.json')));
 const seen = new Set(['@deepseek-ai/dsh']);
 let queue = ['@deepseek-ai/dsh'];
 // Vendor pins come from the release tag or the exact npm host's strict install.
@@ -156,7 +169,7 @@ if (crossWorkspaceSurface) {
 }
 let seeded;
 if (full) {
-  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: rc2, separateWorkspaces: !!crossWorkspaceSurface });
+  seeded = await seedHistory(runtimeRequire, home, workspace, { sidebarChild: is020rc2, separateWorkspaces: !!crossWorkspaceSurface });
   if (modernProjection) await seedModernProjection(runtimeRequire, home, workspace);
   // Test cross-workspace search with the profile as installed. Only the
   // older native session picker fixtures need the extra SQLite index.
@@ -232,10 +245,10 @@ try {
   await notice.waitFor({ state: 'visible', timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await notice.waitFor({ state: 'hidden' });
-  // The rc.3 native-browser observation exposes a Get started dialog with
+  // Starting with 0.2.1-rc.2, a fresh Web profile shows a Get started dialog with
   // Close, Add API Key and Sign in. Close is its explicit no-account path;
   // do not click either credential action or invent Configure later there.
-  const onboarding = version === '0.2.1-rc.3' || hostAutoPaging
+  const onboarding = version.startsWith('0.2.1-') || hostAutoPaging
     ? page.getByRole('dialog', { name: 'Get started', exact: true })
     : null;
   const deferSetup = onboarding
@@ -292,7 +305,7 @@ try {
       ? await exerciseModernHistory(page, capture, { hostAutoPaging, crossWorkspaceSurface })
       : await exerciseHistory(page, home, queryPath, capture, version);
     if (modernProjection) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: dsh03 });
-    if (rc2) {
+    if (is020rc2) {
       report.findButtonAppearance = {status: 'running', host: version};
       report.findButtonAppearance = await exerciseFindButtonAppearance(page, capture);
       report.sidebarIsolation = await exerciseSidebarIsolation(page, home, null, capture);

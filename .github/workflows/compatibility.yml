@@ -7,7 +7,7 @@ on:
       target:
         description: Run the host matrix or one focused Web host
         type: choice
-        options: [matrix, rc2-and-rc5, rc2, rc3, rc5, 0.3.0-rc.1, 0.3.0-rc.2]
+        options: [matrix, rc2-and-rc5, rc2, rc3, rc5, 0.2.1-rc.2+0.2.2-rc.1, 0.2.1-rc.2, 0.2.2-rc.1, 0.3.0-rc.1, 0.3.0-rc.2]
         default: matrix
 env:
   # Keep the full original matrix available; the button work branch runs RC2 first.
@@ -50,6 +50,12 @@ jobs:
         id: current
         if: ${{ !cancelled() && steps.artifact.outcome == 'success' && (github.event_name == 'push' || inputs.target == 'matrix' || inputs.target == 'rc2' || inputs.target == 'rc2-and-rc5') }}
         run: node scripts/compat/web-smoke.mjs 0.2.0-rc.2 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.0-rc.2
+      - name: Exact host 0.2.1-rc.2 acceptance
+        if: ${{ !cancelled() && steps.artifact.outcome == 'success' && (inputs.target == 'matrix' || inputs.target == '0.2.1-rc.2' || inputs.target == '0.2.1-rc.2+0.2.2-rc.1') }}
+        run: node scripts/compat/web-smoke.mjs 0.2.1-rc.2 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.1-rc.2
+      - name: Exact host 0.2.2-rc.1 acceptance
+        if: ${{ !cancelled() && steps.artifact.outcome == 'success' && (inputs.target == 'matrix' || inputs.target == '0.2.2-rc.1' || inputs.target == '0.2.1-rc.2+0.2.2-rc.1') }}
+        run: node scripts/compat/web-smoke.mjs 0.2.2-rc.1 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.2-rc.1
       - name: Exact host 0.2.2-rc.3 acceptance
         if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && steps.artifact.outcome == 'success' && (github.event_name == 'push' || inputs.target == 'matrix' || inputs.target == 'rc3') }}
         run: node scripts/compat/web-smoke.mjs 0.2.2-rc.3 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.2-rc.3

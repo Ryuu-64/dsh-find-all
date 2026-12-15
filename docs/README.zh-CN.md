@@ -28,9 +28,9 @@ dsh plugin --profile desktop add @ryuu-64/dsh-find-all
 dsh plugin --profile web add @ryuu-64/dsh-find-all
 ```
 
-Find All `0.1.25` 支持 Harness `0.3.0-rc.2` 和 `0.3.0-rc.1`，无需版本豁免。DSH NEXT `2.0.27-next` 内置的是 rc.1。两个宿主版本均在 Web 版验证，原有 `0.2.2-rc.5` 等版本继续支持。实测环境和限制见[兼容说明](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md)。
+Find All `0.1.26` 新增对 Harness `0.2.2-rc.1` 的支持，无需版本豁免。点击右侧栏的结果摘要即可跳到命中消息。在 `0.2.1-rc.2` 上，从搜索对话框选择结果后，按 Enter 在会话内定位。所有原有版本继续支持，包括 `0.2.2-rc.5`、`0.3.0-rc.1`（DSH NEXT `2.0.27-next` 内置）及 `0.3.0-rc.2`。实测环境和限制见[兼容说明](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md)。
 
-如需安装本地构建，可在本仓库运行 `npm pack`，再把上述命令中的包名换成 `./ryuu-64-dsh-find-all-0.1.25.tgz`。
+在 `0.1.26` 发布前，可在本仓库运行 `npm pack`，再把上述安装命令中的包名换成 `./ryuu-64-dsh-find-all-0.1.26.tgz`。
 
 如已安装 `dsh-find-bar`，请先移除它，避免快捷键冲突。
 

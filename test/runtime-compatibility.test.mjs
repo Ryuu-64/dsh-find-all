@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import semver from 'semver';
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
-const versions = ['0.1.5-rc.2','0.1.5-rc.3','0.1.6-alpha.1','0.1.6-alpha.2','0.1.7-alpha.1','0.1.7-alpha.2','0.1.7-rc.1','0.1.7-rc.2','0.2.0-rc.1','0.2.0-rc.2','0.2.1-rc.2','0.2.1-rc.3','0.2.2-rc.3','0.2.2-rc.5','0.3.0-rc.1','0.3.0-rc.2'];
+const versions = ['0.1.5-rc.2','0.1.5-rc.3','0.1.6-alpha.1','0.1.6-alpha.2','0.1.7-alpha.1','0.1.7-alpha.2','0.1.7-rc.1','0.1.7-rc.2','0.2.0-rc.1','0.2.0-rc.2','0.2.1-rc.2','0.2.1-rc.3','0.2.2-rc.1','0.2.2-rc.3','0.2.2-rc.5','0.3.0-rc.1','0.3.0-rc.2'];
 // The app-boot compatibility check includes prereleases. These
 // manifest assertions are a declaration check, not real-host API acceptance.
 test('all four DSH peers admit only the explicitly reviewed host versions', () => {
@@ -19,5 +19,7 @@ test('all four DSH peers admit only the explicitly reviewed host versions', () =
 });
 test('lock root and package declare identical host requirements', () => {
   const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)));
+  assert.equal(lock.version, manifest.version);
+  assert.equal(lock.packages[''].version, manifest.version);
   assert.deepEqual(lock.packages[''].peerDependencies, manifest.peerDependencies);
 });

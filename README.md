@@ -2,37 +2,21 @@
 
 English | [简体中文](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/README.zh-CN.md)
 
-npm: [@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · Maintained by [Ryuu-64](https://github.com/Ryuu-64). · [Plugin page](https://www.ryuu64.top/dsh/en/dsh-find-all/)
+npm: [@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · Maintained by [Ryuu-64](https://github.com/Ryuu-64) · [Screenshots and overview](https://www.ryuu64.top/dsh/en/dsh-find-all/)
 
 [![dshq 99 clean](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/.dshq/badge.svg)](https://github.com/Ryuu-64/dsh-find-all/actions/workflows/dshq.yml)
 
 Search saved conversation titles and messages across DeepSeek Harness workspaces from the right sidebar. Select an excerpt to jump to the original message. Use **⌘F / Ctrl+F** to search the current chat.
 
-## Preview
-
-Search for `DOMAIN` across workspaces and browse the matching conversations from the right sidebar.
-
-![DSH showing the conversation beside right-sidebar search results for DOMAIN from two workspaces](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/docs/screenshots/conversation-search.png)
-
 ## Install
 
-**Desktop**
-
-```sh
-dsh plugin --profile desktop add @ryuu-64/dsh-find-all
-```
-
-**Web**
-
-```sh
-dsh plugin --profile web add @ryuu-64/dsh-find-all
-```
-
-Find All `0.1.26` adds Harness `0.2.2-rc.1` without a version exemption. Click a result excerpt in the right sidebar to jump to the matching message. On `0.2.1-rc.2`, select a result in the search dialog, then press Enter in Find to navigate the conversation. All earlier targets remain supported, including `0.2.2-rc.5`, `0.3.0-rc.1` (DSH NEXT `2.0.27-next`) and `0.3.0-rc.2`. See the [compatibility notes](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md).
-
-Until `0.1.26` is published, run `npm pack` from this checkout and replace the package name in the install command with `./ryuu-64-dsh-find-all-0.1.26.tgz`.
-
 Remove an installed `dsh-find-bar` first to avoid a shortcut conflict.
+
+Open [installation options](https://www.ryuu64.top/dsh/en/dsh-find-all/#install) and copy the versioned package name under **Install manually**. In DSH, open **Plugins → Add plugin**, paste the name and enable it. The same page offers an install prompt and terminal commands for Desktop and Web.
+
+DSH checks the selected release’s requirements. To choose another release, use `@ryuu-64/dsh-find-all@VERSION` with its exact version. [Latest npm manifest](https://registry.npmjs.org/@ryuu-64%2Fdsh-find-all/latest)
+
+To try a checkout, check [`peerDependencies` on main](https://github.com/Ryuu-64/dsh-find-all/blob/main/package.json), run `npm pack` in the repository, and replace the versioned package name in the terminal command with the absolute path to the resulting `.tgz` file.
 
 ## Go from search results to the message
 
@@ -40,7 +24,7 @@ Remove an installed `dsh-find-bar` first to avoid a shortcut conflict.
 2. Select a title to open a conversation, or select its excerpt to jump to that match. In the side-by-side layout, Search stays open in place and keeps your query, filters, and list position.
 3. In a narrow window, selecting a result collapses the fullscreen sidebar so you can read the conversation. Reopen Search to continue browsing.
 
-When the right sidebar is unavailable, open **Full-text conversation search** from the left sidebar. It opens in a dialog. A result passes its query to in-conversation find, and **Back to search results** restores the list position.
+When the right sidebar is unavailable, open **Full-text conversation search** from the left sidebar. It opens in a dialog. A result passes its query to in-conversation find. Press Enter to move to the match. **Back to search results** restores the list position.
 
 If the conversation is already open, press `⌘F / Ctrl+F`. Use `Enter` or `Shift+Enter` to move between matches and `Esc` to close the find bar.
 
@@ -70,7 +54,7 @@ In the find bar, open `⋯` and select **Manage plugin in DSH**. If **Versions**
 
 [Report an issue on GitHub](https://github.com/Ryuu-64/dsh-find-all/issues/new) with steps to reproduce the problem and any relevant screenshots. You can use `⋯` → **Copy diagnostics** to include troubleshooting details. Keep API keys and private conversations out of public issues.
 
-The QQ group is **1129212995**. For search behavior, see **Search help** in the results. For supported versions and tested platforms, see the [compatibility notes](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md).
+The QQ group is **1129212995**. For search behavior, see **Search help** in the results.
 
 ## Credits
 

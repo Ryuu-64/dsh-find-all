@@ -625,7 +625,7 @@ var BAR_ID = "dsh-find-all-root";
 
 		//#region host adapter
 		// Official session-scoped header utility props supply identity. DOM selectors
-		// are intentionally isolated here: see docs/compatibility.md for tag sources.
+		// are intentionally isolated here: see docs/development.md for tag sources.
 		// No global current-session state and no page-wide search fallback.
 		function visible(element) {
 			if (!element || !element.isConnected || !element.getClientRects().length) return false;

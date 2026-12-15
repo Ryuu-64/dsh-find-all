@@ -20,10 +20,7 @@
     "docs/upstream-readme.md",
     "CHANGELOG.md",
     "NOTICE.md",
-    "docs/compatibility.md",
-    "docs/issue35-testing.md",
-    "LICENSE",
-    "docs/rc3-compatibility.md"
+    "LICENSE"
   ],
   "author": "Ryuu-64",
   "contributors": [

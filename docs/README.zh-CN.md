@@ -2,45 +2,29 @@
 
 [English](https://github.com/Ryuu-64/dsh-find-all/blob/main/README.md) | 简体中文
 
-npm 包：[@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · 由 [Ryuu-64](https://github.com/Ryuu-64) 维护。 · [插件页面](https://www.ryuu64.top/dsh/dsh-find-all/)
+npm 包：[@ryuu-64/dsh-find-all](https://www.npmjs.com/package/@ryuu-64/dsh-find-all) · 由 [Ryuu-64](https://github.com/Ryuu-64) 维护 · [效果预览](https://www.ryuu64.top/dsh/dsh-find-all/)
 
 [![dshq 99 clean](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/.dshq/badge.svg)](https://github.com/Ryuu-64/dsh-find-all/actions/workflows/dshq.yml)
 
 在 DeepSeek Harness 的右栏中跨工作区搜索已保存的对话标题和正文，点摘要可直达原文。单个对话里可以用 **⌘F / Ctrl+F** 查找。
 
-## 效果预览
-
-跨工作区搜索 `DOMAIN` 后，可以在右栏浏览结果，同时阅读中间的对话正文。
-
-![DSH 中间显示对话正文，右栏显示来自两个工作区的 DOMAIN 搜索结果](https://raw.githubusercontent.com/Ryuu-64/dsh-find-all/main/docs/screenshots/conversation-search.png)
-
 ## 安装
-
-**桌面版**
-
-```sh
-dsh plugin --profile desktop add @ryuu-64/dsh-find-all
-```
-
-**Web 版**
-
-```sh
-dsh plugin --profile web add @ryuu-64/dsh-find-all
-```
-
-Find All `0.1.26` 新增对 Harness `0.2.2-rc.1` 的支持，无需版本豁免。点击右侧栏的结果摘要即可跳到命中消息。在 `0.2.1-rc.2` 上，从搜索对话框选择结果后，按 Enter 在会话内定位。所有原有版本继续支持，包括 `0.2.2-rc.5`、`0.3.0-rc.1`（DSH NEXT `2.0.27-next` 内置）及 `0.3.0-rc.2`。实测环境和限制见[兼容说明](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md)。
-
-在 `0.1.26` 发布前，可在本仓库运行 `npm pack`，再把上述安装命令中的包名换成 `./ryuu-64-dsh-find-all-0.1.26.tgz`。
 
 如已安装 `dsh-find-bar`，请先移除它，避免快捷键冲突。
 
+在[安装区](https://www.ryuu64.top/dsh/dsh-find-all/#install)展开「手动安装」，复制带版本号的包名。打开 DSH 的「插件 → 添加插件」，粘贴并启用。也可以在同一页复制安装提示词或桌面版、Web 版命令。
+
+DSH 会检查所选版本的兼容声明。手动指定其他版本时，使用 `@ryuu-64/dsh-find-all@版本号`。[查看 npm 最新发布包声明](https://registry.npmjs.org/@ryuu-64%2Fdsh-find-all/latest)
+
+试用源码时，请先查看[main 分支的 `peerDependencies`](https://github.com/Ryuu-64/dsh-find-all/blob/main/package.json)，在仓库运行 `npm pack`，再用生成的 `.tgz` 文件绝对路径替换安装命令中带版本号的包名。
+
 ## 从搜索结果找到原文
 
-1. 在右栏工具里选「搜索」，输入「DOMAIN」。结果显示标题、工作区和正文摘要。
+1. 在右栏工具里选「搜索」，输入「域名」。结果显示标题、工作区和正文摘要。
 2. 点标题打开对话，点摘要定位到那处命中。在并排布局中，搜索留在原位，并保留查询、筛选和列表位置。
 3. 窄窗口里，点击结果会收起全屏右栏以显示正文。再次打开搜索可继续浏览。
 
-右栏不可用时，点左栏「对话全文搜索」打开弹窗。弹窗的结果会把关键词带到当前对话查找，可用「返回搜索结果」恢复列表位置。
+右栏不可用时，点左栏「对话全文搜索」打开弹窗。弹窗的结果会把关键词带到当前对话查找，按 Enter 定位到匹配处。用「返回搜索结果」恢复列表位置。
 
 已经打开目标对话时，直接按 `⌘F / Ctrl+F`。用 `Enter` 和 `Shift+Enter` 切换匹配，按 `Esc` 关闭查找。
 
@@ -68,7 +52,7 @@ Find All `0.1.26` 新增对 Harness `0.2.2-rc.1` 的支持，无需版本豁免�
 
 遇到问题请[到 GitHub 反馈](https://github.com/Ryuu-64/dsh-find-all/issues/new)，说明你做了什么、遇到什么问题，附上必要截图。可点 `⋯` →「复制诊断信息」后粘贴到反馈中。不要公开密钥或私密对话。
 
-QQ 交流群 **1129212995**。跨对话搜索的规则也可在面板的「搜索说明」中查看。版本与平台细节见[兼容说明](https://github.com/Ryuu-64/dsh-find-all/blob/main/docs/compatibility.md)。
+QQ 交流群 **1129212995**。跨对话搜索的规则也可在面板的「搜索说明」中查看。
 
 ## 作者与致谢
 

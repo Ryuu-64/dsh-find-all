@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.26 (unreleased)
+## 0.1.26
 
 - Add official Harness `0.2.2-rc.1` to the four host peer ranges. Retain all earlier targets, including `0.2.1-rc.2` and both supported `0.3.0` release candidates.
 - Exercise cross-workspace filtering, result navigation and Ctrl+F in long histories on both the `0.2.1-rc.2` dialog and the `0.2.2-rc.1` right sidebar.

@@ -7,7 +7,7 @@ on:
       target:
         description: Run the host matrix or one focused Web host
         type: choice
-        options: [matrix, rc2-and-rc5, rc2, rc3, rc5, 0.2.1-rc.2+0.2.2-rc.1, 0.2.1-rc.2, 0.2.2-rc.1, 0.3.0-rc.1, 0.3.0-rc.2]
+        options: [matrix, rc2-and-rc5, rc2, rc3, rc5, 0.2.1-rc.2+0.2.2-rc.1, 0.2.1-rc.2, 0.2.2-rc.1, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-rc.1, 0.4.0-rc.2]
         default: matrix
 env:
   # Keep the full original matrix available; the button work branch runs RC2 first.
@@ -62,12 +62,18 @@ jobs:
       - name: Exact host 0.2.2-rc.5 acceptance
         if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && steps.artifact.outcome == 'success' && (github.event_name == 'push' || inputs.target == 'matrix' || inputs.target == 'rc5' || inputs.target == 'rc2-and-rc5') }}
         run: node scripts/compat/web-smoke.mjs 0.2.2-rc.5 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.2.2-rc.5
-      - name: Exact host 0.3.0-rc.1 acceptance
-        if: ${{ !cancelled() && (inputs.target == 'matrix' || inputs.target == '0.3.0-rc.1') && steps.artifact.outcome == 'success' }}
-        run: node scripts/compat/web-smoke.mjs 0.3.0-rc.1 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.3.0-rc.1
-      - name: Exact host 0.3.0-rc.2 acceptance
-        if: ${{ !cancelled() && (inputs.target == 'matrix' || inputs.target == '0.3.0-rc.2') && steps.artifact.outcome == 'success' }}
-        run: node scripts/compat/web-smoke.mjs 0.3.0-rc.2 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.3.0-rc.2
+      - name: Exact 0.3 and 0.4 Web hosts
+        if: ${{ !cancelled() && (inputs.target == 'matrix' || startsWith(inputs.target, '0.3.') || startsWith(inputs.target, '0.4.')) && steps.artifact.outcome == 'success' }}
+        env:
+          TARGET: ${{ inputs.target }}
+          ARTIFACT: ${{ steps.artifact.outputs.filename }}
+        run: |
+          status=0
+          for host in 0.3.0-rc.1 0.3.0-rc.2 0.3.0-rc.3 0.3.0-rc.4 0.3.0-rc.5 0.4.0-rc.1 0.4.0-rc.2; do
+            [[ "$TARGET" == matrix || "$TARGET" == "$host" ]] || continue
+            node scripts/compat/web-smoke.mjs "$host" "$RUNNER_TEMP/dsh-find-all-evidence/artifact/$ARTIFACT" "$RUNNER_TEMP/dsh-find-all-evidence/$host" || status=1
+          done
+          exit "$status"
       - name: User runtime 0.1.7-rc.1 acceptance
         if: ${{ !cancelled() && env.FIND_ALL_RC2_ONLY != 'true' && steps.oldest.outcome == 'success' && steps.current.outcome == 'success' }}
         run: node scripts/compat/web-smoke.mjs 0.1.7-rc.1 '${{ runner.temp }}/dsh-find-all-evidence/artifact/${{ steps.artifact.outputs.filename }}' ${{ runner.temp }}/dsh-find-all-evidence/0.1.7-rc.1

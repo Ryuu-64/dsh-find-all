@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.27
+
+- Restore whole-conversation search on Harness `0.4.0-rc.1` and `0.4.0-rc.2`. Find All reads older messages through `session/events` and keeps `session/page` for earlier hosts. [#45](https://github.com/Ryuu-64/dsh-find-all/issues/45)
+- Support Harness `0.3.0-rc.3`, `0.3.0-rc.4` and `0.3.0-rc.5`.
+- Show separate messages when conversation history cannot be read or searchable text cannot be prepared.
+
 ## 0.1.26
 
 - Add official Harness `0.2.2-rc.1` to the four host peer ranges. Retain all earlier targets, including `0.2.1-rc.2` and both supported `0.3.0` release candidates.

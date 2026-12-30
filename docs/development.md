@@ -1,5 +1,25 @@
 # Search implementation and host tests
 
+## Find All 0.1.27 on DSH 0.3 and 0.4
+
+DSH [retired `session/page`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/docs/upgrade-guide/v0.3.0-rc.3/session-history-events/guide.md). In [#45](https://github.com/Ryuu-64/dsh-find-all/issues/45), Find All rejected the host before requesting the opening snapshot. Both 0.4 Web releases exposed `follow` and `events`, and the Markdown image probe succeeded. Find All now checks the same capabilities for the status, diagnostics and reader. It selects `events` when available and retains `page` for older hosts such as 0.2.0-rc.2. The follow snapshot fixes the cursor for all pages. Errors from the selected method end the read.
+
+### Repeating the checks
+
+The 2026-12-30 run passed on all five Web and Windows x64 Desktop versions below. The same tarball (SHA-256 `443532cd96f87f41605f293124300c14228ca205cf61b8c4ff67758507323163`) also passed Web acceptance on 0.2.0-rc.2, which exposes only the old pagination method.
+
+Pack once with `npm pack --ignore-scripts`. For each of `0.3.0-rc.3`, `0.3.0-rc.4`, `0.3.0-rc.5`, `0.4.0-rc.1` and `0.4.0-rc.2`, use the matching exact npm Web host and official Windows x64 Desktop distribution. The Web host directory contains a strict npm installation of `@deepseek-ai/dsh@<version>` with a lockfile. The Desktop directory contains the packaged `DeepSeek Harness.exe` and its resources extracted from the signed installer. Use separate output paths for each run.
+
+```powershell
+$env:FIND_ALL_FULL_ACCEPTANCE = '1'
+$env:FIND_ALL_WEB_RUNTIME = $webHost
+$env:RUNNER_TEMP = $env:TEMP
+node scripts/compat/web-smoke.mjs $version $artifact $webOutput
+node scripts/compat/desktop-modern.mjs $version $artifact $desktopOutput $desktopApp $webHost
+```
+
+The Desktop runner uses the matching Web packages only to prepare synthetic histories and check the manifest. It initializes a fresh Desktop profile, installs the tarball with the bundled CLI, then drives the packaged Electron app without a model account or version exemptions. It sends the search accelerator through Electron. Both runners exercise two 80-turn conversations in separate workspaces, verify the first user and assistant hits after scrolling settles, and check query replacement, session switching, archive filters, file labels and default secret masks. Check the artifact hash in each `result.json` before comparing runs. The output directories contain temporary profiles and should remain local.
+
 ## DSH 0.2.1-rc.2 and 0.2.2-rc.1
 
 The four DSH peers admit both exact versions. Each host provides `sessionQuery.listSessions`, `observeSession` and `readTitleSnapshot` for conversation search. Ctrl+F uses `session.follow` and `session.page` to search beyond the rendered window and `loadThrough` to bring an older hit into Chat.

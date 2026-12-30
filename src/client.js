@@ -3,7 +3,7 @@
 import { installConversationSearch } from "./conversation-search.js";
 import { installClientLocale } from "./locale.js";
 import { createHistoryRevisionTracker } from "./history-revision.js";
-import { createHistoryReader } from "./history.js";
+import { createHistoryReader, historyPageMethod } from "./history.js";
 import { createProjector, collectProjectedBlocks, rangeForBlock, mapProjectedDocument } from "./projection.js";
 import { createUserProjectionBinding } from "./user-projection-binding.js";
 import { createSearchContentService, SEARCH_CONTENT_SERVICE } from "./search-content.js";
@@ -43,7 +43,8 @@ var BAR_ID = "dsh-find-all-root";
 			notVisible: "已找到结果，但它没有显示在对话正文中。",
 			imageDescription: "在图片说明中找到结果，但无法在正文中高亮。",
 			partiallyVisible: "已找到结果，但这部分内容未在对话中完整显示。",
-			wholeUnavailable: "完整会话搜索不可用：宿主缺少历史读取或文本投影能力。请切换到已加载内容",
+			historyUnavailable: "无法读取会话历史。请切换到“已加载内容”。",
+			projectionUnavailable: "无法生成完整会话的可搜索文本。请切换到“已加载内容”。",
 			liveCount: "当前正在生成的回复中另有 {n} 个匹配。",
 			maskedCount: "全文计数使用默认遮挡文字；展开只改变当前消息显示。",
 			historyTruncated: "部分内容没有完整保存，搜索结果可能不完整。",
@@ -103,7 +104,8 @@ var BAR_ID = "dsh-find-all-root";
 			notVisible: "A result was found, but it is not shown in the conversation.",
 			imageDescription: "A result was found in an image description, but it cannot be highlighted in the conversation.",
 			partiallyVisible: "A result was found, but this content is not fully shown in the conversation.",
-			wholeUnavailable: "Whole-session search unavailable: history or text projection capability missing. Switch to Loaded content",
+			historyUnavailable: "Cannot read conversation history. Switch to Loaded content.",
+			projectionUnavailable: "Cannot prepare searchable text for the whole conversation. Switch to Loaded content.",
 			liveCount: "The reply being generated contains {n} additional matches.",
 			maskedCount: "Whole-history counts use default masked text; revealing changes only the displayed message.",
 			historyTruncated: "Some content was not saved in full, so results may be incomplete.",
@@ -1482,7 +1484,7 @@ var BAR_ID = "dsh-find-all-root";
             return {
                 scope: state.scope === 'whole' ? 'whole' : 'page',
                 contentTypes: CONTENT_TYPES.filter(function (type) { return contentTypeEnabled(type); }),
-                capabilities: { target: bound, history: !!(remote && typeof remote.follow === 'function' && typeof remote.page === 'function'),
+                capabilities: { target: bound, history: !!historyPageMethod(remote),
                     projector: typeof state.projector === 'function', navigation: !!(face && typeof face.loadThrough === 'function'), clipboard: typeof state.writeClipboard === 'function' },
                 history: { status: historyStatus, pages: diagnosticCount(snapshot && snapshot.pages), eventsRead: diagnosticCount(snapshot && snapshot.eventsRead),
                     documents: diagnosticCount(snapshot && snapshot.documents.length), readComplete: snapshot ? snapshot.readComplete === true : null,
@@ -1717,7 +1719,7 @@ var BAR_ID = "dsh-find-all-root";
             var available = !!state.query && n > 0;
             var valid = !!state.adapter?.valid(state.target);
             var remote = state.remote && state.remote.session;
-            var wholeAvailable = !!state.projector && typeof remote?.follow === "function" && typeof remote?.page === "function";
+            var wholeAvailable = !!state.projector && !!historyPageMethod(remote);
             var complete = whole ? state.scanComplete : valid;
             var searching = whole && valid && wholeAvailable && !state.scanCancelled &&
                 (state.paging || state.scanBusy || !state.historySnapshot ||
@@ -2229,9 +2231,10 @@ var BAR_ID = "dsh-find-all-root";
             var target=state.target;
             if(!state.adapter||!state.adapter.valid(target)){setStatus(unavailableStatus(),false);return;}
             var remote=state.remote&&state.remote.session;
-            if(!state.projector||!remote||typeof remote.follow!=='function'||typeof remote.page!=='function'){
+            var canReadHistory=!!historyPageMethod(remote);
+            if(!canReadHistory||!state.projector){
                 recordFailure('capability', 'unsupported-host');
-                setStatus('wholeUnavailable',false);return;
+                setStatus(canReadHistory?'projectionUnavailable':'historyUnavailable',false);return;
             }
             if(state.history&&state.historySnapshot&&state.historySnapshot.sessionId===target.id&& !['cancelled','error'].includes(state.historySnapshot.status)){
                 searchHistory(false);return;

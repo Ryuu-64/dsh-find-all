@@ -1,7 +1,13 @@
 import { prepareContext, finishContext, projectInboxSplice, createContextClassifier } from "./context.js";
 
-// Durable full-history reader for the official DSH 0.2.0-rc.2 protocol.
-// Reference: deepseek-harness 639ed015397290b3745d163aafe02ffee4aa3f84.
+// DSH 0.4 removed session/page. Older hosts can expose either name or both.
+// Select once per read so a failed request never falls back to another endpoint.
+export function historyPageMethod(session) {
+	if (typeof session?.follow !== "function") return null;
+	if (typeof session.events === "function") return "events";
+	return typeof session.page === "function" ? "page" : null;
+}
+
 // This cache belongs to ONE session + generation. It never owns a query, a DOM
 // window, or the model's compacted surface. Only append-origin transcript text
 // and the small amount of identity/presentation data needed to find it survive.
@@ -464,8 +470,10 @@ export function createHistoryReader({ remote, sessionId, generation = 0, onUpdat
 			assertCurrent();
 			publish({ status: "reading" });
 			assertCurrent();
-			if (typeof remote?.session?.follow !== "function" || typeof remote?.session?.page !== "function") throw failure("unsupported-host", "Host has no durable session follow/page API");
-			const stream = remote.session.follow({ address, maxMessages }, followController.signal);
+			const session = remote?.session;
+			const method = historyPageMethod(session);
+			if (!method) throw failure("unsupported-host", "Host lacks session follow or history pagination");
+			const stream = session.follow({ address, maxMessages }, followController.signal);
 			iterator = stream?.[Symbol.asyncIterator]?.();
 			if (!iterator) throw failure("unsupported-host", "Host follow API is not an async stream");
 			let opening = await pending(iterator.next());
@@ -507,7 +515,7 @@ export function createHistoryReader({ remote, sessionId, generation = 0, onUpdat
 				expectedEnd = proof.first - 1;
 				const beforeSeq = proof.first;
 				page = undefined; // release the large wire page before asking for another
-				const result = await pending(remote.session.page({ address, throughSeq, beforeSeq, maxMessages }, controller.signal));
+				const result = await pending(session[method]({ address, throughSeq, beforeSeq, maxMessages }, controller.signal));
 				assertCurrent();
 				if (result?.ok !== true) throw failure(typeof result?.error?.code === "string" ? result.error.code : "page-rpc-failed", typeof result?.error?.message === "string" ? result.error.message : "History page RPC failed");
 				page = result.value;

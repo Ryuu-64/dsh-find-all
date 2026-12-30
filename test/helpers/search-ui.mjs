@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 
 const source = readFileSync(process.env.FIND_ALL_PACKAGE_ROOT ? `${process.env.FIND_ALL_PACKAGE_ROOT}/lib/client.js` : new URL('../../lib/client.js', import.meta.url), 'utf8');
 
-export function setup({ overlay = false } = {}) {
+export function setup({ overlay = false, session } = {}) {
   const dom = new JSDOM('<!doctype html><body><aside>outside needle</aside></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   globalThis.window = w;
@@ -42,6 +42,7 @@ export function setup({ overlay = false } = {}) {
     },
     slots: {
       inject(name, callback) {
+        if (session && name === 'sidebar.footer.action') return;
         if (name === 'shell.overlay' && !overlay) return;
         assert.ok(['conversation.session.header.utilities', 'shell.overlay'].includes(name), name);
         cleanups.push(callback());
@@ -54,6 +55,11 @@ export function setup({ overlay = false } = {}) {
     },
     effect(callback) { cleanups.push(callback()); },
   };
+  if (session) {
+    ctx.inject = (services, callback) => {
+      if (services.includes('remote.session')) callback({ remote: { session }, effect: ctx.effect });
+    };
+  }
   plugin.apply(ctx);
   async function advance(ms) {
     const end = now + ms;

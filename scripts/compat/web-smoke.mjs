@@ -38,7 +38,7 @@ if (existingRuntime) {
 const home = process.env.FIND_ALL_REUSE_RUN ? fs.mkdtempSync(path.join(run, 'home-')) : path.join(run, 'home');
 const workspace = path.join(home, 'workspace');
 const full = process.env.FIND_ALL_FULL_ACCEPTANCE === '1';
-const dsh03 = ['0.3.0-rc.1', '0.3.0-rc.2'].includes(version);
+const modernHost = version.startsWith('0.3.') || version.startsWith('0.4.');
 const is020rc2 = version === '0.2.0-rc.2';
 // The earlier sidebar service lacks hide(tabId), so these hosts use
 // the dialog and carry the selected query into the conversation.
@@ -47,8 +47,8 @@ const crossWorkspaceSurface = {
   '0.2.1-rc.2': 'dialog',
   '0.2.2-rc.1': 'dock',
   '0.2.2-rc.5': 'dock',
-}[version] ?? (dsh03 ? 'dock' : null);
-const hostAutoPaging = ['0.2.2-rc.1', '0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || dsh03;
+}[version] ?? (modernHost ? 'dock' : null);
+const hostAutoPaging = ['0.2.2-rc.1', '0.2.2-rc.3', '0.2.2-rc.5'].includes(version) || modernHost;
 const modernProjection = version.startsWith('0.2.1-') || hostAutoPaging;
 const pagedHistory = modernProjection || is020rc2;
 const queryPath = path.join(run, 'content-index.sqlite');
@@ -92,9 +92,9 @@ const vendorVersions = JSON.parse(fs.readFileSync(new URL('./vendor-versions.jso
 assert.ok(vendorVersions, 'vendor baseline must be researched for this target');
 const overrides = { ...vendorVersions };
 const manifests = {};
-// 0.3 pins the DSH graph exactly. Use the official graph directly and
+// Starting with 0.3, the host pins the DSH graph exactly. Use the official graph directly and
 // verify every installed DSH package against the target below.
-while (!reuseRuntime && !dsh03 && queue.length) {
+while (!reuseRuntime && !modernHost && queue.length) {
   const batch = queue.splice(0, 12);
   const records = await Promise.all(batch.map(name => new Promise((resolve, reject) => {
     const npm = npmCommand(['view', `${name}@${version}`, '--json']);
@@ -124,7 +124,7 @@ while (!reuseRuntime && !dsh03 && queue.length) {
   }
 }
 if (!reuseRuntime) {
-  if (!dsh03) {
+  if (!modernHost) {
     manifest.overrides = overrides;
     fs.writeFileSync(path.join(output, 'target-manifests.json'), JSON.stringify(manifests, null, 2));
   }
@@ -304,7 +304,7 @@ try {
     report.historyEvidence = pagedHistory
       ? await exerciseModernHistory(page, capture, { hostAutoPaging, crossWorkspaceSurface })
       : await exerciseHistory(page, home, queryPath, capture, version);
-    if (modernProjection) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: dsh03 });
+    if (modernProjection) report.projectionEvidence = await exerciseModernProjection(page, capture, { checkPathPresence: modernHost });
     if (is020rc2) {
       report.findButtonAppearance = {status: 'running', host: version};
       report.findButtonAppearance = await exerciseFindButtonAppearance(page, capture);
